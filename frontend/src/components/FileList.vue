@@ -333,7 +333,10 @@ defineExpose({ measure })
     <div ref="scroller" class="scroll" @scroll="onScroll">
       <div v-if="loading" class="overlay">読み込み中…</div>
       <div v-else-if="filtered.length === 0" class="overlay">
-        <p v-if="insideArchive && status === 'empty'">この ZIP には画像がありません。</p>
+        <p v-if="insideArchive && status === 'empty'">
+          この ZIP には画像がありません。JPG / PNG / GIF / WebP のみ表示できます（テキストや PDF
+          は対象外です）。
+        </p>
         <p v-else-if="error">{{ error }}</p>
         <p v-else-if="insideArchive">表示できる画像がありません。</p>
         <p v-else>ZIP が見つかりません。フォルダを選択するか、ZIP をドロップしてください。</p>

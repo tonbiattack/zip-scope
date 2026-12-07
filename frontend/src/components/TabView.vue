@@ -20,7 +20,7 @@ import type {
   ScanResult,
   Settings,
 } from '../lib/types'
-import { formatDuration } from '../lib/format'
+import { formatDuration, statusLabel } from '../lib/format'
 import { beginScan, scanState, subscribeScan } from '../lib/scanbus'
 
 const props = defineProps<{
@@ -777,7 +777,7 @@ const viewerEntry = computed(() => (viewerIndex.value != null ? entries.value[vi
       <span v-if="scanning" class="pulse">走査中…</span>
       <span v-else-if="insideArchive">
         {{ entries.length }} 枚
-        <template v-if="detail?.status !== 'ok'"> · {{ detail?.status }}</template>
+        <template v-if="detail?.status !== 'ok'"> · {{ statusLabel(detail?.status ?? '') }}</template>
       </span>
       <span v-else-if="scanInfo">
         {{ scanInfo.files }} ZIP / {{ scanInfo.dirs }} フォルダ

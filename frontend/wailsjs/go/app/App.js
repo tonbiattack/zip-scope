@@ -38,6 +38,10 @@ export function EvictCache() {
   return window['go']['app']['App']['EvictCache']();
 }
 
+export function ExternalOpen(arg1) {
+  return window['go']['app']['App']['ExternalOpen'](arg1);
+}
+
 export function FullImage(arg1, arg2) {
   return window['go']['app']['App']['FullImage'](arg1, arg2);
 }
@@ -124,6 +128,10 @@ export function StartScan(arg1) {
 
 export function StartupTarget() {
   return window['go']['app']['App']['StartupTarget']();
+}
+
+export function TakePendingOpens() {
+  return window['go']['app']['App']['TakePendingOpens']();
 }
 
 export function ThumbSizeOptions() {

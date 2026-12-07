@@ -22,6 +22,8 @@ export function DisablePreviewAll():Promise<void>;
 
 export function EvictCache():Promise<number>;
 
+export function ExternalOpen(arg1:string):Promise<void>;
+
 export function FullImage(arg1:number,arg2:number):Promise<app.ImageResponse>;
 
 export function GetArchiveEntries(arg1:number):Promise<app.ArchiveDetail>;
@@ -65,6 +67,8 @@ export function SetStartupTarget(arg1:string):Promise<void>;
 export function StartScan(arg1:string):Promise<number>;
 
 export function StartupTarget():Promise<string>;
+
+export function TakePendingOpens():Promise<Array<string>>;
 
 export function ThumbSizeOptions():Promise<Array<number>>;
 

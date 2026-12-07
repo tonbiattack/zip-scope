@@ -144,6 +144,10 @@ export const backend = {
   startupTarget(): Promise<string> {
     return api().StartupTarget()
   },
+
+  takePendingOpens(): Promise<string[]> {
+    return api().TakePendingOpens()
+  },
 }
 
 // Image URLs are opaque identifiers, never paths. The Go handler validates the

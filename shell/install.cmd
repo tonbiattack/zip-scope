@@ -52,13 +52,22 @@ if errorlevel 1 (
   exit /b 1
 )
 
+REM "Open with" and the folder verbs are plain HKCU keys, so the viewer can
+REM register them itself. This never changes the default .zip/.cbz handler.
+echo Registering "Open with" and folder verbs...
+"%INSTALL_DIR%\ZipScope.exe" --register-explorer
+if errorlevel 1 (
+  echo WARNING: could not register "Open with" / folder verbs.
+)
+
 echo.
 echo Installed.
 echo   Viewer:      %INSTALL_DIR%\ZipScope.exe
 echo   Extension:   %INSTALL_DIR%\ZipScopeShell.dll
 echo.
 echo Explorer now shows ZIP/CBZ cover thumbnails, and the right-click menu has
-echo "ZipScope???" (under "Show more options" on Windows 11).
+echo "ZipScope" (under "Show more options" on Windows 11). "Open with" now lists
+echo ZipScope for .zip/.cbz without changing the default handler.
 echo.
 echo If thumbnails do not appear, clear the cache and restart Explorer:
 echo   del /q "%LOCALAPPDATA%\Microsoft\Windows\Explorer\thumbcache_*.db"

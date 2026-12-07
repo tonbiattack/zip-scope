@@ -488,3 +488,22 @@ func TestUnknownArchiveID(t *testing.T) {
 		t.Fatal("expected an error for an unknown archive id")
 	}
 }
+
+func TestPendingOpensQueue(t *testing.T) {
+	a := &App{}
+	a.ExternalOpen(`C:\comics\a.zip`)
+	a.ExternalOpen(`C:\comics\b.zip`)
+
+	got := a.TakePendingOpens()
+	if len(got) != 2 || got[0] != `C:\comics\a.zip` || got[1] != `C:\comics\b.zip` {
+		t.Fatalf("pending opens = %v", got)
+	}
+	if again := a.TakePendingOpens(); len(again) != 0 {
+		t.Fatalf("second drain = %v", again)
+	}
+
+	a.ExternalOpen(`C:\comics\c.zip`)
+	if got := a.TakePendingOpens(); len(got) != 1 || got[0] != `C:\comics\c.zip` {
+		t.Fatalf("after ready drain = %v", got)
+	}
+}

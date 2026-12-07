@@ -167,6 +167,7 @@ export interface ZipScopeAPI {
   RefreshArchive(path: string): Promise<ArchiveSummary>
   PruneMissingArchives(): Promise<number>
   StartupTarget(): Promise<string>
+  TakePendingOpens(): Promise<string[]>
 }
 
 declare global {

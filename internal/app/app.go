@@ -8,8 +8,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/tonbiattack/zip-scope/internal/archive"
 	"github.com/tonbiattack/zip-scope/internal/prefetch"
@@ -37,6 +40,11 @@ type App struct {
 	// startupTarget is an archive passed on the command line, which takes
 	// precedence over the restored session.
 	startupTarget string
+	// pendingOpens holds paths forwarded by later launches before the frontend
+	// has mounted. Once the frontend calls TakePendingOpens, new paths are
+	// emitted as they arrive.
+	pendingOpens  []string
+	frontendReady bool
 }
 
 // SetStartupTarget records an archive to open on launch. It is called before
@@ -53,6 +61,48 @@ func (a *App) StartupTarget() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.startupTarget
+}
+
+// EventOpenTab is emitted when a second launch asks this window to open a path.
+const EventOpenTab = "app:open-tab"
+
+// ExternalOpen asks the running window to open path in a new tab. A later
+// rebuild of ZipScope launches a second process whose only job is to call this
+// and exit. It is safe to call before the Wails runtime exists: the request is
+// queued until the frontend calls TakePendingOpens.
+//
+// An empty path still raises the window and opens a tab at the last location;
+// that is what a plain second launch (no arguments) does.
+func (a *App) ExternalOpen(path string) {
+	path = strings.TrimSpace(path)
+
+	a.mu.Lock()
+	ctx := a.ctx
+	if !a.frontendReady || ctx == nil {
+		a.pendingOpens = append(a.pendingOpens, path)
+		a.mu.Unlock()
+		return
+	}
+	a.mu.Unlock()
+
+	runtime.WindowShow(ctx)
+	runtime.WindowUnminimise(ctx)
+	runtime.EventsEmit(ctx, EventOpenTab, path)
+}
+
+// TakePendingOpens marks the frontend as ready and returns the paths that were
+// forwarded while it was loading. The frontend calls this once, after it has
+// registered its app:open-tab listener, so no request is lost either way.
+func (a *App) TakePendingOpens() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.frontendReady = true
+	out := a.pendingOpens
+	a.pendingOpens = nil
+	if out == nil {
+		return []string{}
+	}
+	return out
 }
 
 // openArchive is a cached handle on one indexed archive.

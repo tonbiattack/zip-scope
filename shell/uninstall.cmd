@@ -10,6 +10,11 @@ if exist "%INSTALL_DIR%\ZipScopeShell.dll" (
   regsvr32 /s /u "%INSTALL_DIR%\ZipScopeShell.dll"
 )
 
+if exist "%INSTALL_DIR%\ZipScope.exe" (
+  echo Removing "Open with" and folder verbs...
+  "%INSTALL_DIR%\ZipScope.exe" --unregister-explorer
+)
+
 echo Removing App Paths...
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\ZipScope.exe" /f >nul 2>&1
 

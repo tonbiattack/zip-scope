@@ -86,7 +86,12 @@ function installFake(opts: { settings?: Settings; archives?: ArchiveSummary[] } 
     CancelScan: vi.fn(async () => {
       calls.push('CancelScan')
     }),
-    IndexArchive: vi.fn(async () => archives[0]),
+    IndexArchive: vi.fn(async (path: string) => {
+      const base = archives[0]
+      const name = path.split(/[\\/]/).pop() || path
+      const id = path === base.path ? base.id : base.id + 1
+      return { ...base, id, path, name }
+    }),
     GetArchiveEntries: vi.fn(async (id: number) => {
       calls.push(`GetArchiveEntries:${id}`)
       return {
@@ -141,6 +146,7 @@ function installFake(opts: { settings?: Settings; archives?: ArchiveSummary[] } 
     RefreshArchive: vi.fn(async () => archives[0]),
     PruneMissingArchives: vi.fn(async () => 0),
     StartupTarget: vi.fn(async () => ''),
+    TakePendingOpens: vi.fn(async () => []),
   }
 
   ;(window as unknown as { go: unknown }).go = { app: { App: api } }
@@ -390,5 +396,46 @@ describe('App', () => {
     await flushPromises()
 
     expect(w.findAll('.item')).toHaveLength(0)
+  })
+})
+
+describe('tabs', () => {
+  it('opens a forwarded archive in a new tab', async () => {
+    const { w, rt } = await mountApp()
+    rt.emit('app:open-tab', 'C:\\pics\\book2.zip')
+    await flushPromises()
+    expect(w.findAll('.tab')).toHaveLength(2)
+  })
+
+  it('reuses the tab when the same archive is opened twice', async () => {
+    const { w, rt } = await mountApp()
+    rt.emit('app:open-tab', 'C:\\pics\\book2.zip')
+    await flushPromises()
+    rt.emit('app:open-tab', 'C:\\pics\\book2.zip')
+    await flushPromises()
+    expect(w.findAll('.tab')).toHaveLength(2)
+  })
+
+  it('closes the active tab with Ctrl+W', async () => {
+    const { w, rt } = await mountApp()
+    rt.emit('app:open-tab', 'C:\\pics\\book2.zip')
+    await flushPromises()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', ctrlKey: true }))
+    await flushPromises()
+    expect(w.findAll('.tab')).toHaveLength(1)
+  })
+
+  it('ignores an empty forwarded target', async () => {
+    const { w, rt } = await mountApp()
+    rt.emit('app:open-tab', '')
+    await flushPromises()
+    expect(w.findAll('.tab')).toHaveLength(1)
+  })
+
+  it('opens an empty tab with Ctrl+T', async () => {
+    const { w } = await mountApp()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 't', ctrlKey: true }))
+    await flushPromises()
+    expect(w.findAll('.tab')).toHaveLength(2)
   })
 })

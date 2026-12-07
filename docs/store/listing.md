@@ -214,6 +214,19 @@ English:
   changing the default handler.
 ```
 
+## 更新版の提出手順（0.3.0）
+
+1. `pwsh scripts/make-msix.ps1 -Version 0.3.0.0` で
+   `build/msix/ZipScope_0.3.0.0_x64.msix` を生成する（署名は不要）。
+2. `pwsh scripts/verify-pfn.ps1 -MsixPath build/msix/ZipScope_0.3.0.0_x64.msix` で
+   Identity / PFN が Partner Center の値と一致することを確認する。
+3. Partner Center → ZipScope → 「新しい提出」→「パッケージ」で
+   `ZipScope_0.3.0.0_x64.msix` をアップロードする。
+   `0.2.0.0` より大きいバージョンであることを確認する。
+4. 「このバージョンの新機能」に上の 0.3.0 の文章（日英）を貼り付ける。
+5. ストアの説明文が下記の 0.3.0 版になっていることを確認する。
+6. 「提出」→ 認定待ち。公開は審査完了後。
+
 ## 提出前チェックリスト
 
 - [x] スクリーンショット 4 枚（1920×1080）

@@ -134,14 +134,25 @@ jobs:
           pwsh -NoProfile -File scripts/make-icon.ps1
           pwsh -NoProfile -File scripts/make-msix-assets.ps1
 
+      - name: Read the package version
+        id: pkg
+        shell: pwsh
+        run: |
+          [xml]$manifest = Get-Content msix\AppxManifest.xml
+          $version = $manifest.Package.Identity.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+\.0$') {
+            throw "unexpected package version '$version' (expected four parts ending in 0)"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
       - name: Pack the MSIX
-        run: pwsh -NoProfile -File scripts/make-msix.ps1 -SkipBuild -Version 0.1.0.0
+        run: pwsh -NoProfile -File scripts/make-msix.ps1 -SkipBuild -Version ${{ steps.pkg.outputs.version }}
 
       - name: Verify the package contents
         run: |
           $makeappx = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter makeappx.exe |
             Where-Object { $_.FullName -match 'x64' } | Sort-Object FullName -Descending | Select-Object -First 1
-          & $makeappx.FullName unpack /p build\msix\ZipScope_0.1.0.0_x64.msix /d build\msix\verify /o
+          & $makeappx.FullName unpack /p "build\msix\ZipScope_${{ steps.pkg.outputs.version }}_x64.msix" /d build\msix\verify /o
           if (-not (Test-Path 'build\msix\verify\AppxManifest.xml')) { throw 'manifest missing' }
           if (-not (Test-Path 'build\msix\verify\ZipScope.exe')) { throw 'viewer missing' }
           if (-not (Test-Path 'build\msix\verify\ZipScopeShell.dll')) { throw 'extension missing' }

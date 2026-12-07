@@ -33,10 +33,10 @@ $publisher = 'CN=2F14A66E-02DF-43E2-93E0-5C5900B38D2E'
 
 ```powershell
 # ビルド込みで提出用パッケージを生成
-pwsh scripts/make-msix.ps1 -Version 0.3.0.0
+pwsh scripts/make-msix.ps1 -Version 0.3.1.0
 
 # 生成物
-#   build/msix/ZipScope_0.3.0.0_x64.msix
+#   build/msix/ZipScope_0.3.1.0_x64.msix
 ```
 
 バージョンは **4 要素**で、**第 4 要素は 0** である必要があります
@@ -54,8 +54,9 @@ pwsh scripts/make-msix.ps1 -Version 0.3.0.0
 
 ## 検証済みの事項
 
-2026-12-07: `0.3.0.0`（タブ表示・エクスプローラーの「プログラムから開く」/フォルダ動詞）を生成し、
+2026-12-07: `0.3.1.0`（入れ子 ZIP の閲覧、空 ZIP の説明表示）を生成し、
 `verify-pfn.ps1` で Identity と Package Family Name が Partner Center の値と一致することを確認しました。
+`0.3.0.0`（タブ表示・エクスプローラーの「プログラムから開く」/フォルダ動詞）は別途提出済みです。
 提出用の `.msix` は署名していません（Store が再署名します）。
 
 | 項目 | 結果 |
@@ -115,7 +116,7 @@ GitHub Releases 版と同じ挙動です。
 ### 1. 署名なしパッケージはインストールできない
 
 ```
-Add-AppxPackage -Path ZipScope_0.3.0.0_x64.msix
+Add-AppxPackage -Path ZipScope_0.3.1.0_x64.msix
 → 0x800B0100: サブジェクトに署名がありませんでした。
 ```
 
@@ -179,20 +180,20 @@ Store 経由の配布では、Store がフレームワークパッケージと�
 
 ```powershell
 # 1. 署名済みパッケージを生成
-pwsh scripts/make-msix.ps1 -Version 0.3.0.0 -Sign
+pwsh scripts/make-msix.ps1 -Version 0.3.1.0 -Sign
 
 # 2. 証明書を信頼する（管理者権限）
 Import-Certificate -FilePath build\msix\ZipScope-Test.cer `
   -CertStoreLocation Cert:\LocalMachine\TrustedPeople
 
 # 3. インストール
-Add-AppxPackage -Path build\msix\ZipScope_0.3.0.0_x64.msix
+Add-AppxPackage -Path build\msix\ZipScope_0.3.1.0_x64.msix
 
 # 4. 起動して確認
 Start-Process "shell:AppsFolder\tonbiattack.ZipScope_e28ksxe3fc9w4!ZipScope"
 
 # 5. アンインストール
-Remove-AppxPackage -Package tonbiattack.ZipScope_0.3.0.0_x64__e28ksxe3fc9w4
+Remove-AppxPackage -Package tonbiattack.ZipScope_0.3.1.0_x64__e28ksxe3fc9w4
 ```
 
 開発者モードが無効な場合は、設定 → システム → 開発者向け → 開発者モードを ON にします。
@@ -256,13 +257,13 @@ pwsh scripts/make-icon.ps1
 pwsh scripts/make-msix-assets.ps1
 
 # 2. 提出用パッケージを生成（ビルド込み）
-pwsh scripts/make-msix.ps1 -Version 0.3.0.0
+pwsh scripts/make-msix.ps1 -Version 0.3.1.0
 
 # 3. Partner Center の ID と一致するか検証
-pwsh scripts/verify-pfn.ps1 -MsixPath build\msix\ZipScope_0.3.0.0_x64.msix
+pwsh scripts/verify-pfn.ps1 -MsixPath build\msix\ZipScope_0.3.1.0_x64.msix
 
 # 4. サイドロード検証用に署名（管理者権限で証明書を信頼してから）
-pwsh scripts/make-msix.ps1 -Version 0.3.0.0 -Sign
+pwsh scripts/make-msix.ps1 -Version 0.3.1.0 -Sign
 ```
 
 `verify-pfn.ps1` は生成物を展開し、Identity から Package Family Name を

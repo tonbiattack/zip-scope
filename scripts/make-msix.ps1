@@ -9,7 +9,7 @@
 # Usage:
 #   pwsh scripts/make-msix.ps1                 # build, unsigned
 #   pwsh scripts/make-msix.ps1 -Sign           # build and sign with a test cert
-#   pwsh scripts/make-msix.ps1 -Version 0.3.0.0
+#   pwsh scripts/make-msix.ps1 -Version 0.3.1.0
 
 [CmdletBinding()]
 param(

@@ -71,6 +71,7 @@ Ctrl+T / Ctrl+W / Ctrl+Tab で作成・終了・切り替えができます。
 ・名前・更新日時・サイズでの並び替え、検索
 ・詳細 / 中アイコン / 大アイコンの 3 表示
 ・1 ウィンドウ + タブ（Ctrl+T / Ctrl+W / Ctrl+Tab / Ctrl+1〜9）
+・ZIP の中に入れ子になった ZIP も閲覧（2 階層まで・読み取り専用）
 ・フォルダの右クリックや「プログラムから開く」から起動
 ・原寸ビュー（フィット・等倍・ズーム・パン・キーボード操作）
 ・ZIP の名前変更・移動・ごみ箱への削除
@@ -121,6 +122,7 @@ The app makes no network connections. Nothing you view leaves your device.
 - Sort by name, date or size; search
 - Details, medium icon and large icon views
 - One window with tabs (Ctrl+T / Ctrl+W / Ctrl+Tab / Ctrl+1-9)
+- Browse ZIPs nested inside ZIPs (up to two levels, read-only)
 - Launch from a folder's context menu or "Open with"
 - Full-size viewer with fit, 1:1, zoom, pan and keyboard navigation
 - Rename, move and recycle archives
@@ -188,11 +190,32 @@ MIT License / Copyright (c) 2026 tonbiattack
 ZIP, CBZ, 画像, ビューア, アーカイブ, 漫画, コミック, サムネイル, 解凍不要
 ```
 
-## この更新の内容（0.3.0 / What's new）
+## この更新の内容（0.3.1 / What's new）
 
 Partner Center の「このバージョンの新機能」欄に入力します（各 500 文字以内）。
 
 日本語:
+
+```
+・ZIP の中に入れ子になった ZIP を、そのまま開いて画像を表示できるように
+  なりました（2 階層まで）。
+・入れ子の ZIP は読み取り専用で、元のファイルは変更しません。
+・画像が入っていない ZIP を開いたときの説明表示を改善しました。
+・タブ表示、フォルダの右クリック「ZipScopeで開く」、「プログラムから開く」は
+  引き続き利用できます。
+```
+
+English:
+
+```
+- You can now open a ZIP nested inside another ZIP and view its images
+  (up to two levels deep).
+- Nested archives are read-only; the original files are never modified.
+- Clearer message when an archive contains no images.
+- Tabs, the folder "ZipScopeで開く" command and "Open with" remain available.
+```
+
+## 前回の更新（0.3.0 / 提出済み）
 
 ```
 ・複数の ZIP / CBZ を 1 つのウィンドウのタブで開けるようになりました。
@@ -203,28 +226,17 @@ Partner Center の「このバージョンの新機能」欄に入力します�
   （既定の関連付けは変更しません）。
 ```
 
-English:
+## 更新版の提出手順（0.3.1）
 
-```
-- Archives now open as tabs in one window. Launching "ZipScopeで開く" again
-  adds a tab instead of opening another window.
-- Use Ctrl+T / Ctrl+W / Ctrl+Tab / Ctrl+1-9 to manage tabs.
-- Added "ZipScopeで開く" to the folder right-click menu.
-- ZipScope now appears under "Open with" for .zip and .cbz files, without
-  changing the default handler.
-```
-
-## 更新版の提出手順（0.3.0）
-
-1. `pwsh scripts/make-msix.ps1 -Version 0.3.0.0` で
-   `build/msix/ZipScope_0.3.0.0_x64.msix` を生成する（署名は不要）。
-2. `pwsh scripts/verify-pfn.ps1 -MsixPath build/msix/ZipScope_0.3.0.0_x64.msix` で
+1. `pwsh scripts/make-msix.ps1 -Version 0.3.1.0` で
+   `build/msix/ZipScope_0.3.1.0_x64.msix` を生成する（署名は不要）。
+2. `pwsh scripts/verify-pfn.ps1 -MsixPath build/msix/ZipScope_0.3.1.0_x64.msix` で
    Identity / PFN が Partner Center の値と一致することを確認する。
 3. Partner Center → ZipScope → 「新しい提出」→「パッケージ」で
-   `ZipScope_0.3.0.0_x64.msix` をアップロードする。
-   `0.2.0.0` より大きいバージョンであることを確認する。
-4. 「このバージョンの新機能」に上の 0.3.0 の文章（日英）を貼り付ける。
-5. ストアの説明文が下記の 0.3.0 版になっていることを確認する。
+   `ZipScope_0.3.1.0_x64.msix` をアップロードする。
+   既に提出済みの `0.3.0.0` より大きいバージョンであることを確認する。
+4. 「このバージョンの新機能」に上の 0.3.1 の文章（日英）を貼り付ける。
+5. ストアの説明文が下記の 0.3.1 版になっていることを確認する。
 6. 「提出」→ 認定待ち。公開は審査完了後。
 
 ## 提出前チェックリスト

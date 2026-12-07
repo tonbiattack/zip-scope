@@ -47,7 +47,13 @@ ZipScope は、ZIP や CBZ を解凍せずに中の画像を閲覧できる Wind
 
 ■ エクスプローラーと連携
 ZIP / CBZ のアイコンが中の最初の画像になります。右クリックメニューの
-「ZipScopeで開く」から直接開けます。
+「ZipScopeで開く」から直接開けます。フォルダを右クリックして開いたり、
+「プログラムから開く」から選んだりすることもできます。
+
+■ 1 つのウィンドウでタブ閲覧
+ZIP を続けて開いてもウィンドウは増えません。開いたアーカイブはタブに並び、
+Ctrl+T / Ctrl+W / Ctrl+Tab で作成・終了・切り替えができます。
+タブごとに表示位置と選択を保つので、複数のアーカイブを見比べられます。
 
 ■ 1 万件でも軽快
 画面内だけを描画する仮想スクロールを採用しています。数千のアーカイブを
@@ -64,6 +70,8 @@ ZIP / CBZ のアイコンが中の最初の画像になります。右クリッ�
 ・フォルダを選ぶだけで ZIP / CBZ を自動検出
 ・名前・更新日時・サイズでの並び替え、検索
 ・詳細 / 中アイコン / 大アイコンの 3 表示
+・1 ウィンドウ + タブ（Ctrl+T / Ctrl+W / Ctrl+Tab / Ctrl+1〜9）
+・フォルダの右クリックや「プログラムから開く」から起動
 ・原寸ビュー（フィット・等倍・ズーム・パン・キーボード操作）
 ・ZIP の名前変更・移動・ごみ箱への削除
 ・ダークテーマ
@@ -89,7 +97,13 @@ pulled out. Your disk stays clean and large archives open instantly.
 
 ■ Works with File Explorer
 ZIP and CBZ files show their first image as the icon, and a "ZipScopeで開く"
-entry in the right-click menu opens them directly.
+entry in the right-click menu opens them directly. You can also right-click a
+folder, or pick ZipScope from "Open with".
+
+■ Tabs in one window
+Opening another archive does not open another window. Archives open as tabs, and
+Ctrl+T / Ctrl+W / Ctrl+Tab create, close and switch them. Each tab keeps its own
+scroll position and selection, so you can compare several archives.
 
 ■ Fast with thousands of files
 Virtual scrolling renders only what is on screen, so a folder with thousands of
@@ -106,6 +120,8 @@ The app makes no network connections. Nothing you view leaves your device.
 - Detects ZIP/CBZ files in any folder you choose
 - Sort by name, date or size; search
 - Details, medium icon and large icon views
+- One window with tabs (Ctrl+T / Ctrl+W / Ctrl+Tab / Ctrl+1-9)
+- Launch from a folder's context menu or "Open with"
 - Full-size viewer with fit, 1:1, zoom, pan and keyboard navigation
 - Rename, move and recycle archives
 - Dark theme
@@ -170,6 +186,32 @@ MIT License / Copyright (c) 2026 tonbiattack
 
 ```
 ZIP, CBZ, 画像, ビューア, アーカイブ, 漫画, コミック, サムネイル, 解凍不要
+```
+
+## この更新の内容（0.3.0 / What's new）
+
+Partner Center の「このバージョンの新機能」欄に入力します（各 500 文字以内）。
+
+日本語:
+
+```
+・複数の ZIP / CBZ を 1 つのウィンドウのタブで開けるようになりました。
+  2 回目以降の「ZipScopeで開く」は新しいウィンドウを開かず、タブを追加します。
+・Ctrl+T / Ctrl+W / Ctrl+Tab / Ctrl+1〜9 でタブを操作できます。
+・フォルダの右クリックに「ZipScopeで開く」を追加しました。
+・「プログラムから開く」に ZipScope が表示されるようになりました
+  （既定の関連付けは変更しません）。
+```
+
+English:
+
+```
+- Archives now open as tabs in one window. Launching "ZipScopeで開く" again
+  adds a tab instead of opening another window.
+- Use Ctrl+T / Ctrl+W / Ctrl+Tab / Ctrl+1-9 to manage tabs.
+- Added "ZipScopeで開く" to the folder right-click menu.
+- ZipScope now appears under "Open with" for .zip and .cbz files, without
+  changing the default handler.
 ```
 
 ## 提出前チェックリスト

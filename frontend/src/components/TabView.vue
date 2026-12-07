@@ -753,6 +753,7 @@ const viewerEntry = computed(() => (viewerIndex.value != null ? entries.value[vi
       :entries="entries"
       :inside-archive="insideArchive"
       :archive-id="openArchive?.id ?? null"
+      :location-key="currentPath"
       :view-mode="viewMode"
       :icon-size="iconSize"
       :sort-mode="sortMode"

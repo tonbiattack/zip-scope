@@ -40,6 +40,8 @@ const props = defineProps<{
   insideArchive: boolean
   /** Archive id, needed to build image URLs. */
   archiveId: number | null
+  /** Stable identity of the current location ("C:\dir" or "C:\dir\book.zip"). */
+  locationKey: string
   viewMode: ViewMode
   iconSize: number
   sortMode: 'name' | 'mtime' | 'size'
@@ -236,9 +238,11 @@ onBeforeUnmount(() => {
   observer = null
 })
 
-// A new location resets the scroll position.
+// A new location resets the scroll position. The key must be a primitive:
+// watching a freshly built array would fire on every archive the scan adds and
+// yank the list back to the top while the user is reading.
 watch(
-  () => [props.insideArchive, props.archiveId, props.archives.length === 0] as const,
+  () => props.locationKey,
   () => {
     scrollTop.value = 0
     if (scroller.value) scroller.value.scrollTop = 0
@@ -458,6 +462,9 @@ defineExpose({ measure })
   overflow-y: auto;
   overflow-x: hidden;
   min-height: 0;
+  /* The virtual list adds and removes rows while the user scrolls; browser
+     scroll anchoring would fight that and move the viewport on its own. */
+  overflow-anchor: none;
 }
 .canvas {
   position: relative;

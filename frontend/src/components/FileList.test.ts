@@ -41,6 +41,7 @@ function mountList(over: Record<string, unknown> = {}) {
       loading: false,
       status: 'ok',
       selected: [],
+      locationKey: 'C:\\pics',
       ...over,
     },
     attachTo: document.body,
@@ -247,5 +248,23 @@ describe('FileList', () => {
     const items = w.findAll('.item')
     const lefts = new Set(items.map((i) => (i.element as HTMLElement).style.left))
     expect(lefts.size).toBeGreaterThan(1)
+  })
+
+  // A running scan appends archives one by one. Resetting on every append made
+  // the list jump back to the top while the user was scrolling.
+  it('keeps the scroll position when the archive list grows', async () => {
+    const w = mountList({ archives: [archive({ id: 1 })] })
+    const el = w.find('.scroll').element as HTMLElement
+    el.scrollTop = 500
+    await w.setProps({ archives: [archive({ id: 1 }), archive({ id: 2, name: 'b.zip' })] })
+    expect(el.scrollTop).toBe(500)
+  })
+
+  it('resets the scroll position when the location changes', async () => {
+    const w = mountList({ archives: [archive({ id: 1 })] })
+    const el = w.find('.scroll').element as HTMLElement
+    el.scrollTop = 500
+    await w.setProps({ locationKey: 'C:\\other' })
+    expect(el.scrollTop).toBe(0)
   })
 })

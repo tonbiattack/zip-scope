@@ -83,16 +83,18 @@ const items = computed<Item[]>(() => {
     return props.entries.map((e) => ({
       key: `e:${e.ordinal}`,
       name: e.name,
-      detail: e.encrypted ? '暗号化' : '',
+      detail:
+        e.kind === 'archive' ? '入れ子 ZIP' : e.encrypted ? '暗号化' : '',
       size: e.size,
       modTime: 0,
-      // An encrypted entry cannot be decoded, so no thumbnail is requested.
+      // An encrypted entry cannot be decoded and a nested archive has no cover
+      // of its own, so no thumbnail is requested for either.
       thumb:
-        !e.encrypted && props.archiveId != null
+        e.kind !== 'archive' && !e.encrypted && props.archiveId != null
           ? thumbURL(props.archiveId, e.ordinal, props.iconSize)
           : '',
-      badge: e.encrypted ? '暗号化' : '',
-      bad: e.encrypted,
+      badge: e.kind === 'archive' ? 'ZIP' : e.encrypted ? '暗号化' : '',
+      bad: e.kind === 'archive' ? false : e.encrypted,
       entry: e,
     }))
   }
@@ -303,7 +305,7 @@ watch(
     if (!props.insideArchive || props.archiveId == null) return
     for (const cell of visible.value) {
       const e = cell.item.entry
-      if (!e || requested.has(cell.item.key)) continue
+      if (!e || e.kind === 'archive' || requested.has(cell.item.key)) continue
       requested.add(cell.item.key)
       emit('prefetch', e.ordinal)
     }
@@ -334,8 +336,8 @@ defineExpose({ measure })
       <div v-if="loading" class="overlay">読み込み中…</div>
       <div v-else-if="filtered.length === 0" class="overlay">
         <p v-if="insideArchive && status === 'empty'">
-          この ZIP には画像がありません。JPG / PNG / GIF / WebP のみ表示できます（テキストや PDF
-          は対象外です）。
+          この ZIP には表示できる画像がありません。JPG / PNG / GIF / WebP の画像、または
+          ZIP / CBZ の入れ子を表示できます（テキストや PDF は対象外です）。
         </p>
         <p v-else-if="error">{{ error }}</p>
         <p v-else-if="insideArchive">表示できる画像がありません。</p>

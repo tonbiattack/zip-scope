@@ -98,7 +98,7 @@ func isArchiveExt(path string) bool {
 // verified copy: the bytes are compared against the source before the original
 // is removed, so a failed or truncated copy can never lose the archive.
 func (a *App) MoveArchive(id int64, destDir string) (OrganizeResult, error) {
-	oa, err := a.lookup(id)
+	oa, err := a.lookupFile(id)
 	if err != nil {
 		return OrganizeResult{}, err
 	}
@@ -199,7 +199,7 @@ func moveFile(src, dest string) error {
 // DeleteArchiveToRecycleBin moves an archive to the Recycle Bin. The file is
 // recoverable, which is why this is the default delete action.
 func (a *App) DeleteArchiveToRecycleBin(id int64) (OrganizeResult, error) {
-	oa, err := a.lookup(id)
+	oa, err := a.lookupFile(id)
 	if err != nil {
 		return OrganizeResult{}, err
 	}
@@ -222,7 +222,7 @@ func (a *App) DeleteArchiveToRecycleBin(id int64) (OrganizeResult, error) {
 // RenameArchive renames an archive in place. The extension is preserved so the
 // file stays recognisable as a ZIP/CBZ.
 func (a *App) RenameArchive(id int64, newName string) (OrganizeResult, error) {
-	oa, err := a.lookup(id)
+	oa, err := a.lookupFile(id)
 	if err != nil {
 		return OrganizeResult{}, err
 	}

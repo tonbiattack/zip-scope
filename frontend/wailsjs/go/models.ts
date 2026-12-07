@@ -3,6 +3,7 @@ export namespace app {
 	export class EntryInfo {
 	    ordinal: number;
 	    name: string;
+	    kind: string;
 	    crc32: number;
 	    size: number;
 	    encrypted: boolean;
@@ -15,6 +16,7 @@ export namespace app {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.ordinal = source["ordinal"];
 	        this.name = source["name"];
+	        this.kind = source["kind"];
 	        this.crc32 = source["crc32"];
 	        this.size = source["size"];
 	        this.encrypted = source["encrypted"];
@@ -26,6 +28,7 @@ export namespace app {
 	    name: string;
 	    status: string;
 	    error?: string;
+	    nested: boolean;
 	    entries: EntryInfo[];
 	
 	    static createFrom(source: any = {}) {
@@ -39,6 +42,7 @@ export namespace app {
 	        this.name = source["name"];
 	        this.status = source["status"];
 	        this.error = source["error"];
+	        this.nested = source["nested"];
 	        this.entries = this.convertValues(source["entries"], EntryInfo);
 	    }
 	
@@ -71,6 +75,8 @@ export namespace app {
 	    error?: string;
 	    coverOrdinal: number;
 	    coverWidth: number;
+	    nested?: boolean;
+	    parentId?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new ArchiveSummary(source);
@@ -88,6 +94,8 @@ export namespace app {
 	        this.error = source["error"];
 	        this.coverOrdinal = source["coverOrdinal"];
 	        this.coverWidth = source["coverWidth"];
+	        this.nested = source["nested"];
+	        this.parentId = source["parentId"];
 	    }
 	}
 	export class CacheStats {

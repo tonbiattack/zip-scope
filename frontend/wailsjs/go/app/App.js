@@ -34,6 +34,10 @@ export function DisablePreviewAll() {
   return window['go']['app']['App']['DisablePreviewAll']();
 }
 
+export function EnterNested(arg1, arg2) {
+  return window['go']['app']['App']['EnterNested'](arg1, arg2);
+}
+
 export function EvictCache() {
   return window['go']['app']['App']['EvictCache']();
 }

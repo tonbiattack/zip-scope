@@ -74,13 +74,34 @@ func IsImageName(name string) bool {
 	return imageExts[strings.ToLower(path.Ext(name))]
 }
 
-// Entry describes one image entry inside an archive.
+// archiveExts are the container formats that can be opened from inside another
+// archive.
+var archiveExts = map[string]bool{
+	".zip": true,
+	".cbz": true,
+}
+
+// IsArchiveName reports whether name is a nested archive the viewer can enter.
+func IsArchiveName(name string) bool {
+	return archiveExts[strings.ToLower(path.Ext(name))]
+}
+
+// Entry kinds. Images are decoded; nested archives are listed so the UI can
+// offer to descend into them.
+const (
+	KindImage   = "image"
+	KindArchive = "archive"
+)
+
+// Entry describes one file entry inside an archive.
 type Entry struct {
 	// Ordinal is the entry's position in the archive's central directory. It
 	// disambiguates duplicate names.
 	Ordinal int `json:"ordinal"`
 	// Name is the raw entry name as stored in the archive.
 	Name string `json:"name"`
+	// Kind is KindImage or KindArchive.
+	Kind string `json:"kind"`
 	// CRC32 is the entry checksum, part of the cache key.
 	CRC32 uint32 `json:"crc32"`
 	// CompressedSize and UncompressedSize are the stored sizes.
@@ -93,9 +114,16 @@ type Entry struct {
 	Encrypted bool `json:"encrypted"`
 }
 
-// Archive is an opened ZIP/CBZ with its image entries indexed.
+// Archive is an opened ZIP/CBZ with its image and nested-archive entries
+// indexed.
 type Archive struct {
-	path        string
+	path string
+	// displayPath is the path shown to the user; nested archives use a chain
+	// like "outer.zip › inner.zip" because they have no filesystem path.
+	displayPath string
+	// data holds the archive bytes for nested archives. It is nil when the
+	// archive was opened from a file.
+	data        []byte
 	size        int64
 	mtime       time.Time
 	fingerprint string
@@ -105,8 +133,17 @@ type Archive struct {
 	skipped int
 }
 
-// Path returns the archive's filesystem path.
+// Path returns the archive's filesystem path, or the display chain for a
+// nested archive.
 func (a *Archive) Path() string { return a.path }
+
+// DisplayPath returns the path shown in the UI. For a file archive it is the
+// filesystem path; for a nested archive it is "outer › inner".
+func (a *Archive) DisplayPath() string { return a.displayPath }
+
+// Nested reports whether the archive was opened from bytes inside another
+// archive.
+func (a *Archive) Nested() bool { return a.data != nil }
 
 // Size returns the archive file size in bytes.
 func (a *Archive) Size() int64 { return a.size }
@@ -130,8 +167,9 @@ func (a *Archive) Skipped() int { return a.skipped }
 // Limits returns the limits this archive was opened with.
 func (a *Archive) Limits() Limits { return a.limits }
 
-// Open indexes the image entries of the archive at p. It reads only the central
-// directory: no entry payload is decompressed, and the file is opened read-only.
+// Open indexes the image and nested-archive entries of the archive at p. It
+// reads only the central directory: no entry payload is decompressed, and the
+// file is opened read-only.
 func Open(p string, limits Limits) (*Archive, error) {
 	limits = limits.normalized()
 
@@ -150,28 +188,61 @@ func Open(p string, limits Limits) (*Archive, error) {
 	defer zr.Close()
 
 	a := &Archive{
-		path:   p,
-		size:   fi.Size(),
-		mtime:  fi.ModTime(),
-		limits: limits,
+		path:        p,
+		displayPath: p,
+		size:        fi.Size(),
+		mtime:       fi.ModTime(),
+		limits:      limits,
 	}
+	a.index(&zr.Reader)
+	return a, nil
+}
 
-	// Collect image entries. The ordinal is the central-directory index, so it
-	// stays stable for a given archive revision.
+// OpenBytes indexes an archive that lives in memory, which is how a nested
+// archive is opened. name is used for messages and for the display chain.
+func OpenBytes(data []byte, name string, limits Limits) (*Archive, error) {
+	limits = limits.normalized()
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return nil, classifyOpenError(name, err)
+	}
+	a := &Archive{
+		path:        name,
+		displayPath: name,
+		data:        data,
+		size:        int64(len(data)),
+		limits:      limits,
+	}
+	a.index(zr)
+	return a, nil
+}
+
+// index collects the entries the viewer can act on and computes the content
+// fingerprint.
+func (a *Archive) index(zr *zip.Reader) {
+	// The ordinal is the central-directory index, so it stays stable for a
+	// given archive revision.
 	for i, f := range zr.File {
 		if f.FileInfo().IsDir() || strings.HasSuffix(f.Name, "/") {
 			continue
 		}
-		if !IsImageName(f.Name) {
+		kind := ""
+		switch {
+		case IsImageName(f.Name):
+			kind = KindImage
+		case IsArchiveName(f.Name):
+			kind = KindArchive
+		default:
 			continue
 		}
-		if len(a.entries) >= limits.MaxEntries {
+		if len(a.entries) >= a.limits.MaxEntries {
 			a.skipped = len(zr.File) - i
 			break
 		}
 		a.entries = append(a.entries, Entry{
 			Ordinal:          i,
 			Name:             f.Name,
+			Kind:             kind,
 			CRC32:            f.CRC32,
 			CompressedSize:   f.CompressedSize64,
 			UncompressedSize: f.UncompressedSize64,
@@ -190,7 +261,6 @@ func Open(p string, limits Limits) (*Archive, error) {
 	})
 
 	a.fingerprint = fingerprint(a.entries, a.skipped)
-	return a, nil
 }
 
 func classifyOpenError(p string, err error) error {
@@ -254,11 +324,11 @@ func (a *Archive) IndexOfOrdinal(ordinal int) int {
 // the archive was replaced and the caller is told with ErrArchiveChanged rather
 // than being handed a different image.
 func (a *Archive) ReadEntry(ordinal int) ([]byte, error) {
-	zr, err := zip.OpenReader(a.path)
+	zr, closeReader, err := a.openReader()
 	if err != nil {
-		return nil, classifyOpenError(a.path, err)
+		return nil, classifyOpenError(a.displayPath, err)
 	}
-	defer zr.Close()
+	defer closeReader()
 
 	if ordinal < 0 || ordinal >= len(zr.File) {
 		return nil, entryErr("", ErrArchiveChanged)
@@ -280,6 +350,23 @@ func (a *Archive) ReadEntry(ordinal int) ([]byte, error) {
 	return a.readFile(f)
 }
 
+// openReader returns the archive's central directory. The second result must be
+// called to release the file handle; it is a no-op for in-memory archives.
+func (a *Archive) openReader() (*zip.Reader, func(), error) {
+	if a.data != nil {
+		zr, err := zip.NewReader(bytes.NewReader(a.data), int64(len(a.data)))
+		if err != nil {
+			return nil, nil, err
+		}
+		return zr, func() {}, nil
+	}
+	zr, err := zip.OpenReader(a.path)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &zr.Reader, func() { _ = zr.Close() }, nil
+}
+
 // entryByOrdinal returns the indexed entry with the given central-directory
 // ordinal.
 func (a *Archive) entryByOrdinal(ordinal int) (Entry, bool) {
@@ -296,6 +383,10 @@ func (a *Archive) entryByOrdinal(ordinal int) (Entry, bool) {
 // the size and modification time are compared first, and only a mismatch in
 // those triggers a full re-index comparison.
 func (a *Archive) Changed() bool {
+	// A nested archive lives in memory and cannot change on disk.
+	if a.data != nil {
+		return false
+	}
 	fi, err := os.Stat(a.path)
 	if err != nil {
 		// A missing file is a change: the archive was moved or the drive was

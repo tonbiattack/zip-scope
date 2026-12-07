@@ -65,11 +65,15 @@ export interface ArchiveSummary {
   error?: string
   coverOrdinal: number
   coverWidth: number
+  nested?: boolean
+  parentId?: number
 }
 
 export interface EntryInfo {
   ordinal: number
   name: string
+  /** 'image', or 'archive' for a ZIP/CBZ nested inside this archive. */
+  kind: 'image' | 'archive'
   crc32: number
   size: number
   encrypted: boolean
@@ -81,6 +85,7 @@ export interface ArchiveDetail {
   name: string
   status: ArchiveStatus
   error?: string
+  nested?: boolean
   entries: EntryInfo[]
 }
 
@@ -151,6 +156,7 @@ export interface ZipScopeAPI {
   CancelScan(): Promise<void>
   IndexArchive(path: string): Promise<ArchiveSummary>
   GetArchiveEntries(id: number): Promise<ArchiveDetail>
+  EnterNested(id: number, ordinal: number): Promise<ArchiveSummary>
   Thumbnail(id: number, ordinal: number, width: number): Promise<unknown>
   FullImage(id: number, ordinal: number): Promise<unknown>
   PrefetchImage(id: number, ordinal: number, width: number, priority: number): Promise<void>

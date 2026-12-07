@@ -23,7 +23,7 @@ function archive(over: Partial<ArchiveSummary> = {}): ArchiveSummary {
 }
 
 function entry(ordinal: number, name = `page${ordinal}.jpg`): EntryInfo {
-  return { ordinal, name, crc32: ordinal, size: 1000, encrypted: false }
+  return { ordinal, name, kind: 'image', crc32: ordinal, size: 1000, encrypted: false }
 }
 
 function mountList(over: Record<string, unknown> = {}) {
@@ -62,6 +62,27 @@ describe('FileList', () => {
       archiveId: 5,
     })
     expect(w.findAll('.item')).toHaveLength(3)
+  })
+
+  it('renders a nested archive without a thumbnail', () => {
+    const nested: EntryInfo = {
+      ordinal: 4,
+      name: 'chapter1.zip',
+      kind: 'archive',
+      crc32: 9,
+      size: 2048,
+      encrypted: false,
+    }
+    const w = mountList({
+      archives: [],
+      entries: [entry(0), nested],
+      insideArchive: true,
+      archiveId: 5,
+    })
+    const row = w.findAll('.item').find((i) => i.text().includes('chapter1.zip'))!
+    expect(row.text()).toContain('入れ子 ZIP')
+    expect(row.find('img').exists()).toBe(false)
+    expect(row.text()).toContain('ZIP')
   })
 
   it('uses the opaque thumbnail URL for entries', () => {

@@ -45,6 +45,10 @@ type App struct {
 	// emitted as they arrive.
 	pendingOpens  []string
 	frontendReady bool
+	// nextNestedID hands out synthetic negative ids for archives opened from
+	// inside another archive. Real ids come from the SQLite index and are
+	// always positive.
+	nextNestedID int64
 }
 
 // SetStartupTarget records an archive to open on launch. It is called before
@@ -107,11 +111,19 @@ func (a *App) TakePendingOpens() []string {
 
 // openArchive is a cached handle on one indexed archive.
 type openArchive struct {
-	id      int64
-	path    string
+	id   int64
+	path string
+	// name is the label shown for the archive; nested archives use the entry
+	// name rather than the display chain.
+	name    string
 	arc     *archive.Archive
 	opened  time.Time
 	lastUse time.Time
+	// nested is set for an archive opened from inside another archive. Nested
+	// handles live only in memory and are never written to the index.
+	nested bool
+	parent int64
+	depth  int
 }
 
 // New creates the application. dir is the per-user data directory.

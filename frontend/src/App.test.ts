@@ -94,16 +94,40 @@ function installFake(opts: { settings?: Settings; archives?: ArchiveSummary[] } 
     }),
     GetArchiveEntries: vi.fn(async (id: number) => {
       calls.push(`GetArchiveEntries:${id}`)
+      if (id < 0) {
+        return {
+          id,
+          path: `${archives[0].path} › chapter1.zip`,
+          name: 'chapter1.zip',
+          status: 'ok',
+          nested: true,
+          entries: [
+            { ordinal: 0, name: 'inner1.jpg', kind: 'image', crc32: 1, size: 100, encrypted: false },
+          ],
+        }
+      }
       return {
         id,
         path: archives[0].path,
         name: archives[0].name,
         status: 'ok',
         entries: [
-          { ordinal: 0, name: 'page1.jpg', crc32: 1, size: 100, encrypted: false },
-          { ordinal: 1, name: 'page2.jpg', crc32: 2, size: 100, encrypted: false },
-          { ordinal: 2, name: 'page3.jpg', crc32: 3, size: 100, encrypted: false },
+          { ordinal: 0, name: 'page1.jpg', kind: 'image', crc32: 1, size: 100, encrypted: false },
+          { ordinal: 1, name: 'page2.jpg', kind: 'image', crc32: 2, size: 100, encrypted: false },
+          { ordinal: 2, name: 'page3.jpg', kind: 'image', crc32: 3, size: 100, encrypted: false },
+          { ordinal: 3, name: 'chapter1.zip', kind: 'archive', crc32: 4, size: 900, encrypted: false },
         ],
+      }
+    }),
+    EnterNested: vi.fn(async (id: number, ordinal: number) => {
+      calls.push(`EnterNested:${id}:${ordinal}`)
+      return {
+        ...archives[0],
+        id: -42,
+        path: `${archives[0].path} › chapter1.zip`,
+        name: 'chapter1.zip',
+        nested: true,
+        parentId: id,
       }
     }),
     BumpSelection: vi.fn(async () => {
@@ -295,6 +319,30 @@ describe('App', () => {
     expect(w.find('.zip-badge').exists()).toBe(false)
   })
 
+  it('descends into a nested archive and back out', async () => {
+    const { w, fake } = await mountApp({ settings: makeSettings({ root: 'C:\\pics' }) })
+    await w.find('.item').trigger('dblclick')
+    await flushPromises()
+
+    // The nested ZIP is listed like a row and is labelled as an archive.
+    const nestedRow = w.findAll('.item').find((i) => i.text().includes('chapter1.zip'))
+    expect(nestedRow).toBeTruthy()
+    expect(nestedRow!.text()).toContain('入れ子 ZIP')
+
+    await nestedRow!.trigger('dblclick')
+    await flushPromises()
+    expect(fake.calls).toContain('EnterNested:1:3')
+    expect(w.text()).toContain('inner1.jpg')
+    // Both levels render in the breadcrumb.
+    expect(w.findAll('.crumb.archive').length + w.findAll('.crumb.current').length).toBeGreaterThan(0)
+
+    // Up returns to the outer archive, not to the folder.
+    await w.findAll('.navbtn')[2].trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('page1.jpg')
+    expect(w.text()).not.toContain('inner1.jpg')
+  })
+
   it('switches between view modes', async () => {
     const { w } = await mountApp()
     const viewButtons = w.findAll('.viewbtn')
@@ -319,7 +367,7 @@ describe('App', () => {
     await w.find('.item').trigger('dblclick')
     await flushPromises()
 
-    const image = w.findAll('.item')[0]
+    const image = w.findAll('.item').find((i) => i.text().includes('page1.jpg'))!
     await image.trigger('dblclick')
     await flushPromises()
     expect(w.find('.viewer').exists()).toBe(true)
@@ -329,7 +377,7 @@ describe('App', () => {
     const { w } = await mountApp()
     await w.find('.item').trigger('dblclick')
     await flushPromises()
-    await w.findAll('.item')[0].trigger('dblclick')
+    await w.findAll('.item').find((i) => i.text().includes('page1.jpg'))!.trigger('dblclick')
     await flushPromises()
     expect(w.find('.viewer').exists()).toBe(true)
 

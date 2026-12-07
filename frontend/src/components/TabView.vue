@@ -49,15 +49,22 @@ const scanInfo = ref<ScanResult | null>(null)
 const skips = ref<string[]>([])
 const menu = ref<{ archive: ArchiveSummary; x: number; y: number } | null>(null)
 
-// Navigation: the current folder, and the archive we are inside (if any).
+// Navigation: the current folder, and the chain of archives we are inside.
+// chain[0] is the archive on disk; later entries are archives nested in it.
 const currentFolder = ref('')
-const openArchive = ref<ArchiveSummary | null>(null)
+const chain = ref<ArchiveSummary[]>([])
+const openArchive = computed<ArchiveSummary | null>(
+  () => chain.value[chain.value.length - 1] ?? null,
+)
+const nested = computed(() => chain.value.length > 1)
 const selectedKeys = ref<string[]>([])
 
 // History stacks hold the location, not the selection.
 interface Location {
   folder: string
-  archivePath: string | null
+  archivePath?: string | null
+  /** Archive chain to restore; null means the folder itself. */
+  chain?: ArchiveSummary[] | null
 }
 const history = ref<Location[]>([])
 const historyIndex = ref(-1)
@@ -98,6 +105,8 @@ const iconSize = computed(() => props.settings.iconSize ?? 128)
 
 const insideArchive = computed(() => openArchive.value != null)
 const entries = computed<EntryInfo[]>(() => detail.value?.entries ?? [])
+const imageEntries = computed<EntryInfo[]>(() => entries.value.filter((e) => e.kind !== 'archive'))
+const nestedCount = computed(() => entries.value.length - imageEntries.value.length)
 
 const currentPath = computed(() =>
   openArchive.value ? openArchive.value.path : currentFolder.value,
@@ -154,9 +163,23 @@ function parentOf(path: string): string {
 
 // pushLocation records a new location in the history, dropping any forward
 // entries the way a browser does.
+function sameChain(a: ArchiveSummary[] | null | undefined, b: ArchiveSummary[] | null | undefined) {
+  const left = a ?? []
+  const right = b ?? []
+  if (left.length !== right.length) return false
+  return left.every((x, i) => x.id === right[i].id && x.path === right[i].path)
+}
+
 function pushLocation(loc: Location) {
   const cur = history.value[historyIndex.value]
-  if (cur && cur.folder === loc.folder && cur.archivePath === loc.archivePath) return
+  if (
+    cur &&
+    cur.folder === loc.folder &&
+    sameChain(cur.chain, loc.chain) &&
+    (cur.archivePath ?? null) === (loc.archivePath ?? null)
+  ) {
+    return
+  }
   history.value = history.value.slice(0, historyIndex.value + 1)
   history.value.push(loc)
   historyIndex.value = history.value.length - 1
@@ -172,6 +195,15 @@ async function applyLocation(loc: Location, record = true) {
   if (record) pushLocation(loc)
   selectedKeys.value = []
   viewerIndex.value = null
+
+  // Restoring a history entry that was inside (possibly nested) archives.
+  if (loc.chain && loc.chain.length > 0) {
+    pendingArchivePath.value = null
+    currentFolder.value = loc.folder
+    chain.value = [...loc.chain]
+    await loadArchive(chain.value[chain.value.length - 1], false)
+    return
+  }
 
   if (loc.archivePath) {
     let found = archives.value.find((a) => a.path === loc.archivePath)
@@ -197,7 +229,7 @@ async function applyLocation(loc: Location, record = true) {
     // The archive is not in the list yet (a fresh scan); remember it and let
     // the scan:file handler open it when it arrives.
     pendingArchivePath.value = loc.archivePath
-    openArchive.value = null
+    chain.value = []
     detail.value = null
     currentFolder.value = loc.folder
     if (loc.folder) await startScan(loc.folder, false)
@@ -205,7 +237,7 @@ async function applyLocation(loc: Location, record = true) {
   }
 
   pendingArchivePath.value = null
-  openArchive.value = null
+  chain.value = []
   detail.value = null
   currentFolder.value = loc.folder
   if (loc.folder) await startScan(loc.folder, false)
@@ -224,12 +256,28 @@ async function goForward() {
 }
 
 async function goUp() {
+  if (nested.value) {
+    const next = chain.value.slice(0, -1)
+    chain.value = next
+    pushLocation({ folder: currentFolder.value, chain: [...next] })
+    await loadArchive(next[next.length - 1], false)
+    return
+  }
   if (insideArchive.value) {
     await applyLocation({ folder: currentFolder.value, archivePath: null })
     return
   }
   const parent = parentOf(currentFolder.value)
   if (parent) await applyLocation({ folder: parent, archivePath: null })
+}
+
+// jumpToLevel restores a shallower level from the breadcrumb.
+async function jumpToLevel(index: number) {
+  if (index < 0 || index >= chain.value.length - 1) return
+  const next = chain.value.slice(0, index + 1)
+  chain.value = next
+  pushLocation({ folder: currentFolder.value, chain: [...next] })
+  await loadArchive(next[next.length - 1], false)
 }
 
 async function navigateTo(path: string) {
@@ -239,6 +287,10 @@ async function navigateTo(path: string) {
 async function refresh() {
   if (insideArchive.value && openArchive.value) {
     const arc = openArchive.value
+    if (nested.value) {
+      await loadArchive(arc, false)
+      return
+    }
     await enterArchive(arc, true)
     return
   }
@@ -293,10 +345,25 @@ async function enterArchive(summary: ArchiveSummary, record = true) {
     notify(`この ZIP は開けません: ${summary.error ?? summary.status}`)
     return
   }
+  chain.value = [summary]
+  await finishEnter(summary, record)
+}
+
+// enterNested descends into an archive stored inside the current one. The
+// backend keeps the inner archive in memory and hands back a negative id.
+async function enterNested(summary: ArchiveSummary) {
+  chain.value = [...chain.value, summary]
+  await finishEnter(summary, true)
+}
+
+async function finishEnter(summary: ArchiveSummary, record: boolean) {
   if (record) {
-    pushLocation({ folder: currentFolder.value, archivePath: summary.path })
+    pushLocation({ folder: currentFolder.value, chain: [...chain.value] })
   }
-  openArchive.value = summary
+  await loadArchive(summary, true)
+}
+
+async function loadArchive(summary: ArchiveSummary, restoreSaved: boolean) {
   detailLoading.value = true
   await backend.bumpSelection()
   try {
@@ -304,7 +371,13 @@ async function enterArchive(summary: ArchiveSummary, record = true) {
     detail.value = d
     // Restore the saved image when this is the archive the user left off in.
     const saved = props.settings
-    if (saved && saved.selectedArchive === summary.path && d.entries.length > 0) {
+    if (
+      restoreSaved &&
+      chain.value.length === 1 &&
+      saved &&
+      saved.selectedArchive === summary.path &&
+      d.entries.length > 0
+    ) {
       const found = d.entries.find((e) => e.ordinal === saved.selectedEntry)
       selectedKeys.value = [`e:${found ? found.ordinal : d.entries[0].ordinal}`]
     } else if (d.entries.length > 0) {
@@ -313,7 +386,7 @@ async function enterArchive(summary: ArchiveSummary, record = true) {
     await nextTick()
     listRef.value?.measure()
     void backend.warmArchive(summary.id, 24, iconSize.value)
-    if (props.active) patchSettings({ selectedArchive: summary.path })
+    if (props.active) patchSettings({ selectedArchive: chain.value[0]?.path })
   } catch (err) {
     detail.value = {
       id: summary.id,
@@ -335,15 +408,17 @@ function onSelect(keys: string[], anchor: string) {
   selectedKeys.value = keys
   if (insideArchive.value && keys.length === 1 && keys[0].startsWith('e:')) {
     const ord = Number(keys[0].slice(2))
+    const entry = entries.value.find((e) => e.ordinal === ord)
+    if (!entry || entry.kind === 'archive') return
     patchSettings({ selectedEntry: ord })
     void backend.bumpSelection()
     const id = openArchive.value?.id ?? 0
     void backend.prefetchImage(id, ord, iconSize.value, Priority.Selected)
-    const idx = entries.value.findIndex((e) => e.ordinal === ord)
+    const idx = imageEntries.value.indexOf(entry)
     const ahead = props.settings.prefetchAhead ?? 2
     for (let d = 1; d <= ahead; d++) {
       for (const j of [idx - d, idx + d]) {
-        const e = entries.value[j]
+        const e = imageEntries.value[j]
         if (!e) continue
         void backend.prefetchImage(id, e.ordinal, iconSize.value, Priority.Neighbour)
       }
@@ -360,13 +435,36 @@ async function onOpen(key: string) {
   }
   if (key.startsWith('e:')) {
     const ord = Number(key.slice(2))
-    const idx = entries.value.findIndex((e) => e.ordinal === ord)
+    const entry = entries.value.find((e) => e.ordinal === ord)
+    if (!entry) return
+    if (entry.kind === 'archive') {
+      await openNested(ord)
+      return
+    }
+    const idx = imageEntries.value.indexOf(entry)
     if (idx >= 0) openViewer(idx)
   }
 }
 
+// openNested asks the backend to open the archive stored at ordinal and shows
+// its contents as the next level.
+async function openNested(ordinal: number) {
+  const id = openArchive.value?.id
+  if (id == null) return
+  try {
+    const sum = await backend.enterNested(id, ordinal)
+    if (!sum || sum.id === 0) {
+      notify(`この ZIP は開けません: ${sum?.error ?? '不明なエラー'}`)
+      return
+    }
+    await enterNested(sum)
+  } catch (err) {
+    notify(`入れ子の ZIP を開けません: ${String(err)}`)
+  }
+}
+
 function openViewer(index: number) {
-  const e = entries.value[index]
+  const e = imageEntries.value[index]
   if (!e) return
   viewerIndex.value = index
   selectedKeys.value = [`e:${e.ordinal}`]
@@ -379,7 +477,7 @@ function closeViewer() {
 }
 
 function navigateViewer(index: number) {
-  const e = entries.value[index]
+  const e = imageEntries.value[index]
   if (!e) return
   viewerIndex.value = index
   selectedKeys.value = [`e:${e.ordinal}`]
@@ -389,7 +487,7 @@ function navigateViewer(index: number) {
   const ahead = props.settings.prefetchAhead ?? 2
   for (let d = 1; d <= ahead; d++) {
     for (const j of [index - d, index + d]) {
-      const n = entries.value[j]
+      const n = imageEntries.value[j]
       if (!n) continue
       void backend.prefetchFull(id, n.ordinal, Priority.Neighbour)
     }
@@ -404,9 +502,9 @@ async function navigateArchive(delta: number) {
   const next = cur + delta
   if (next < 0 || next >= list.length) return
   await enterArchive(list[next], false)
-  if (entries.value.length > 0) {
+  if (imageEntries.value.length > 0) {
     viewerIndex.value = 0
-    selectedKeys.value = [`e:${entries.value[0].ordinal}`]
+    selectedKeys.value = [`e:${imageEntries.value[0].ordinal}`]
   }
 }
 
@@ -472,7 +570,7 @@ function removeArchive(path: string) {
     scanInfo.value = { ...scanInfo.value, files: Math.max(0, scanInfo.value.files - 1) }
   }
   if (openArchive.value?.path === path) {
-    openArchive.value = null
+    chain.value = []
     detail.value = null
     selectedKeys.value = []
     viewerIndex.value = null
@@ -702,19 +800,22 @@ async function restoreSelection() {
   const s = props.settings
   if (!s?.selectedArchive || openArchive.value) return
   const target = archives.value.find((a) => a.path === s.selectedArchive)
-  if (target && history.value[historyIndex.value]?.archivePath === s.selectedArchive) {
+  if (target) {
     await enterArchive(target, false)
   }
 }
 
-const viewerEntry = computed(() => (viewerIndex.value != null ? entries.value[viewerIndex.value] : null))
+const viewerEntry = computed(() =>
+  viewerIndex.value != null ? imageEntries.value[viewerIndex.value] : null,
+)
 </script>
 
 <template>
   <div class="tabview">
     <AddressBar
-      :path="currentPath"
+      :path="currentFolder"
       :inside-archive="insideArchive"
+      :archive-chain="chain"
       :can-back="canBack"
       :can-forward="canForward"
       :can-up="canUp"
@@ -724,6 +825,7 @@ const viewerEntry = computed(() => (viewerIndex.value != null ? entries.value[vi
       @up="goUp"
       @refresh="refresh"
       @navigate="navigateTo"
+      @navigate-archive="jumpToLevel"
       @pick-folder="pickFolder"
     />
 
@@ -776,7 +878,8 @@ const viewerEntry = computed(() => (viewerIndex.value != null ? entries.value[vi
     <footer class="statusbar">
       <span v-if="scanning" class="pulse">走査中…</span>
       <span v-else-if="insideArchive">
-        {{ entries.length }} 枚
+        {{ imageEntries.length }} 枚
+        <template v-if="nestedCount > 0"> · ZIP {{ nestedCount }}</template>
         <template v-if="detail?.status !== 'ok'"> · {{ statusLabel(detail?.status ?? '') }}</template>
       </span>
       <span v-else-if="scanInfo">
@@ -799,7 +902,7 @@ const viewerEntry = computed(() => (viewerIndex.value != null ? entries.value[vi
       v-if="viewerIndex != null && openArchive && viewerEntry"
       :archive-id="openArchive.id"
       :archive-name="openArchive.name"
-      :entries="entries"
+      :entries="imageEntries"
       :index="viewerIndex"
       @close="closeViewer"
       @navigate="navigateViewer"

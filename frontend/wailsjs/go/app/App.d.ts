@@ -20,6 +20,8 @@ export function DeleteArchiveToRecycleBin(arg1:number):Promise<app.OrganizeResul
 
 export function DisablePreviewAll():Promise<void>;
 
+export function EnterNested(arg1:number,arg2:number):Promise<app.ArchiveSummary>;
+
 export function EvictCache():Promise<number>;
 
 export function ExternalOpen(arg1:string):Promise<void>;

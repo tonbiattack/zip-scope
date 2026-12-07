@@ -62,9 +62,9 @@ const (
 )
 
 var (
-	thumbRe = regexp.MustCompile(`^t(\d{1,13})/(\d{1,8})/(\d{1,4})$`)
-	fullRe  = regexp.MustCompile(`^f(\d{1,13})/(\d{1,8})$`)
-	coverRe = regexp.MustCompile(`^c(\d{1,13})/(\d{1,4})$`)
+	thumbRe = regexp.MustCompile(`^t(-?\d{1,13})/(\d{1,8})/(\d{1,4})$`)
+	fullRe  = regexp.MustCompile(`^f(-?\d{1,13})/(\d{1,8})$`)
+	coverRe = regexp.MustCompile(`^c(-?\d{1,13})/(\d{1,4})$`)
 )
 
 // Parse validates and decodes an identifier. Anything that does not match one
@@ -90,7 +90,7 @@ func Parse(s string) (ID, error) {
 
 func buildID(kind Kind, archive, ordinal, width string) (ID, error) {
 	a, err := strconv.ParseInt(archive, 10, 64)
-	if err != nil || a < 0 || a > maxArchiveID {
+	if err != nil || a > maxArchiveID || a < -maxArchiveID {
 		return ID{}, ErrBadID
 	}
 	id := ID{Kind: kind, Archive: a}

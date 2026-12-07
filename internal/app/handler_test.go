@@ -45,6 +45,42 @@ func TestHandlerServesThumbnail(t *testing.T) {
 	}
 }
 
+func TestHandlerServesNestedThumbnail(t *testing.T) {
+	a := testApp(t)
+	dir := t.TempDir()
+	inner := zipBytes(t, []entry{{"p.png", encodePNG(t, 300, 200)}})
+	outer := filepath.Join(dir, "outer.zip")
+	makeZip(t, outer, []entry{{"inner.zip", inner}})
+	sum, err := a.IndexArchive(outer)
+	if err != nil {
+		t.Fatalf("index: %v", err)
+	}
+	detail, err := a.GetArchiveEntries(sum.ID)
+	if err != nil {
+		t.Fatalf("entries: %v", err)
+	}
+	nested, err := a.EnterNested(sum.ID, detail.Entries[0].Ordinal)
+	if err != nil {
+		t.Fatalf("enter nested: %v", err)
+	}
+
+	rec := serve(t, a, "/img/t"+itoa64(nested.ID)+"/0/192")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("thumbnail status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if _, _, err := image.Decode(bytes.NewReader(rec.Body.Bytes())); err != nil {
+		t.Errorf("nested thumbnail is not a decodable image: %v", err)
+	}
+
+	rec = serve(t, a, "/img/f"+itoa64(nested.ID)+"/0")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("full image status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if _, _, err := image.Decode(bytes.NewReader(rec.Body.Bytes())); err != nil {
+		t.Errorf("nested full image is not decodable: %v", err)
+	}
+}
+
 func TestHandlerServesFullImage(t *testing.T) {
 	a := testApp(t)
 	dir := t.TempDir()
@@ -311,10 +347,17 @@ func itoa64(n int64) string {
 	if n == 0 {
 		return "0"
 	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
 	var b []byte
 	for n > 0 {
 		b = append([]byte{byte('0' + n%10)}, b...)
 		n /= 10
+	}
+	if neg {
+		b = append([]byte{'-'}, b...)
 	}
 	return string(b)
 }

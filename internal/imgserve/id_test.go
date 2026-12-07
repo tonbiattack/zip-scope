@@ -11,6 +11,10 @@ func TestParseValid(t *testing.T) {
 		{"f7/9", ID{Kind: KindFull, Archive: 7, Ordinal: 9}},
 		{"c3/128", ID{Kind: KindCover, Archive: 3, Width: 128}},
 		{"t0/0/96", ID{Kind: KindThumb, Archive: 0, Ordinal: 0, Width: 96}},
+		// Nested archives live in memory under a negative id.
+		{"t-1/2/128", ID{Kind: KindThumb, Archive: -1, Ordinal: 2, Width: 128}},
+		{"f-42/0", ID{Kind: KindFull, Archive: -42, Ordinal: 0}},
+		{"c-3/192", ID{Kind: KindCover, Archive: -3, Width: 192}},
 	}
 	for _, c := range cases {
 		got, err := Parse(c.in)
@@ -36,7 +40,7 @@ func TestParseRejectsHostileInput(t *testing.T) {
 		"file:///C:/secret.jpg",
 		"http://example.com/a.jpg",
 		"t1/2/99999999999999999999",
-		"t-1/2/3",
+		"t-99999999999999/2/3",
 		"t1/-2/3",
 		"t1/2/0",
 		"t1/2/99999",

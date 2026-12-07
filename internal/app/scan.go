@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -50,6 +51,10 @@ type ArchiveSummary struct {
 	CoverOrdinal int `json:"coverOrdinal"`
 	// CoverWidth is the thumbnail width to request for the cover.
 	CoverWidth int `json:"coverWidth"`
+	// Nested is true when the archive was opened from inside another archive.
+	Nested bool `json:"nested,omitempty"`
+	// ParentID is the id of the archive this one was opened from, or 0.
+	ParentID int64 `json:"parentId,omitempty"`
 }
 
 // scanState tracks the running scan so a new one can cancel the old one.
@@ -246,9 +251,10 @@ func (a *App) IndexArchive(path string) (ArchiveSummary, error) {
 	a.mu.Lock()
 	if existing, ok := a.archives[id]; ok {
 		existing.arc = arc
+		existing.name = filepath.Base(abs)
 		existing.lastUse = time.Now()
 	} else {
-		a.archives[id] = &openArchive{id: id, path: abs, arc: arc, opened: time.Now(), lastUse: time.Now()}
+		a.archives[id] = &openArchive{id: id, path: abs, name: filepath.Base(abs), arc: arc, opened: time.Now(), lastUse: time.Now()}
 	}
 	a.mu.Unlock()
 
@@ -265,12 +271,15 @@ func (a *App) IndexArchive(path string) (ArchiveSummary, error) {
 	}, nil
 }
 
-// EntryInfo is one image inside the selected archive.
+// EntryInfo is one file inside the selected archive: either an image or a
+// nested archive the viewer can enter.
 type EntryInfo struct {
 	Ordinal int    `json:"ordinal"`
 	Name    string `json:"name"`
-	CRC32   uint32 `json:"crc32"`
-	Size    uint64 `json:"size"`
+	// Kind is "image" or "archive".
+	Kind  string `json:"kind"`
+	CRC32 uint32 `json:"crc32"`
+	Size  uint64 `json:"size"`
 	// Encrypted marks entries that cannot be decoded.
 	Encrypted bool `json:"encrypted"`
 }
@@ -282,6 +291,7 @@ type ArchiveDetail struct {
 	Name    string      `json:"name"`
 	Status  string      `json:"status"`
 	Error   string      `json:"error,omitempty"`
+	Nested  bool        `json:"nested"`
 	Entries []EntryInfo `json:"entries"`
 }
 
@@ -295,8 +305,9 @@ func (a *App) GetArchiveEntries(id int64) (ArchiveDetail, error) {
 	out := ArchiveDetail{
 		ID:      id,
 		Path:    oa.path,
-		Name:    filepath.Base(oa.path),
+		Name:    oa.name,
 		Status:  store.StatusOK,
+		Nested:  oa.nested,
 		Entries: make([]EntryInfo, 0, arc.Count()),
 	}
 	if arc.Count() == 0 {
@@ -306,6 +317,7 @@ func (a *App) GetArchiveEntries(id int64) (ArchiveDetail, error) {
 		out.Entries = append(out.Entries, EntryInfo{
 			Ordinal:   e.Ordinal,
 			Name:      e.Name,
+			Kind:      e.Kind,
 			CRC32:     e.CRC32,
 			Size:      e.UncompressedSize,
 			Encrypted: e.Encrypted,
@@ -326,6 +338,11 @@ func (a *App) lookup(id int64) (*openArchive, error) {
 	if ok {
 		return oa, nil
 	}
+	// A negative id belongs to a nested archive that only lives in memory, so
+	// there is nothing to reload from the database once its handle is gone.
+	if id < 0 {
+		return nil, fmt.Errorf("app: nested archive %d is no longer open: %w", id, os.ErrNotExist)
+	}
 
 	// Reopen from the database so a page reload does not lose the selection.
 	row, err := a.st.GetArchiveByID(id)
@@ -339,7 +356,7 @@ func (a *App) lookup(id int64) (*openArchive, error) {
 	if err != nil {
 		return nil, err
 	}
-	oa = &openArchive{id: id, path: row.Path, arc: arc, opened: time.Now(), lastUse: time.Now()}
+	oa = &openArchive{id: id, path: row.Path, name: filepath.Base(row.Path), arc: arc, opened: time.Now(), lastUse: time.Now()}
 	a.mu.Lock()
 	a.archives[id] = oa
 	a.mu.Unlock()

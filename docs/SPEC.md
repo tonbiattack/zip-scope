@@ -4,7 +4,7 @@
 大量の未解凍ZIPを、展開済みフォルダと同じ感覚で閲覧するWindows専用ローカル画像ビューア。Pictobiやarchive-extract-cleanerとは独立させ、閲覧速度と操作数の少なさに特化する。
 
 ## 対象・非対象
-Windows 11 x64。ローカルSSD/HDD・外付けドライブ上のZIP/CBZ（Store/Deflate、ZIP64）、JPEG/PNG/GIF（静止画）/WebP。ネット接続不要。RAR/7z、暗号化ZIP、入れ子ZIP、画像編集、移動・削除、クラウド同期はMVP外。元のZIPは読み取り専用。
+Windows 11 x64。ローカルSSD/HDD・外付けドライブ上のZIP/CBZ（Store/Deflate、ZIP64）、JPEG/PNG/GIF（静止画）/WebP。ネット接続不要。RAR/7z、暗号化ZIP、画像編集、移動・削除、クラウド同期はMVP外。元のZIPは読み取り専用。入れ子ZIPは2階層まで閲覧可（読み取り専用）。
 
 ## 技術構成
 Go + Wails + Vue 3/TypeScript、archive/zip、SQLite（メタデータ）、ディスク上の縮小画像キャッシュ、仮想スクロール。依存バージョンは実装時に固定。画像配信はWailsのローカルアセットハンドラ等でIDから解決し、巨大なBase64 JSON転送を避ける。外部URLや任意のファイルパスを受け付けない。

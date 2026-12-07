@@ -93,6 +93,10 @@ export const backend = {
     return api().GetArchiveEntries(id)
   },
 
+  enterNested(id: number, ordinal: number): Promise<ArchiveSummary> {
+    return api().EnterNested(id, ordinal)
+  },
+
   prefetchImage(id: number, ordinal: number, width: number, priority: number): Promise<void> {
     return api().PrefetchImage(id, ordinal, width, priority)
   },

@@ -4,7 +4,7 @@ import ImageViewer from './ImageViewer.vue'
 import type { EntryInfo } from '../lib/types'
 
 function entry(ordinal: number): EntryInfo {
-  return { ordinal, name: `page${ordinal}.jpg`, crc32: ordinal, size: 1000, encrypted: false }
+  return { ordinal, name: `page${ordinal}.jpg`, kind: 'image', crc32: ordinal, size: 1000, encrypted: false }
 }
 
 function entries(n: number): EntryInfo[] {

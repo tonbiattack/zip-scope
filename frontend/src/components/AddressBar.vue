@@ -9,6 +9,8 @@ const props = defineProps<{
   path: string
   /** True when the location is inside an archive rather than a folder. */
   insideArchive: boolean
+  /** Archives we are inside, outermost first; the last one is current. */
+  archiveChain?: { name: string }[]
   canBack: boolean
   canForward: boolean
   canUp: boolean
@@ -21,6 +23,7 @@ const emit = defineEmits<{
   (e: 'up'): void
   (e: 'refresh'): void
   (e: 'navigate', path: string): void
+  (e: 'navigate-archive', index: number): void
   (e: 'pick-folder'): void
 }>()
 
@@ -54,6 +57,8 @@ const crumbs = computed<Crumb[]>(() => {
 const parentCrumbs = computed(() => crumbs.value.slice(0, -1))
 const currentCrumb = computed(() => crumbs.value[crumbs.value.length - 1] ?? null)
 
+const chain = computed(() => props.archiveChain ?? [])
+
 function go(crumb: Crumb) {
   emit('navigate', crumb.path)
 }
@@ -86,11 +91,33 @@ function go(crumb: Crumb) {
                 fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
         </svg>
       </button>
-      <template v-for="crumb in parentCrumbs" :key="crumb.path">
-        <button class="crumb" :title="crumb.path" @click="go(crumb)">{{ crumb.label }}</button>
-        <span class="sep">›</span>
+      <template v-if="chain.length > 0">
+        <template v-for="crumb in crumbs" :key="crumb.path">
+          <button class="crumb" :title="crumb.path" @click="go(crumb)">{{ crumb.label }}</button>
+          <span class="sep">›</span>
+        </template>
       </template>
-      <span v-if="currentCrumb" class="crumb current" :title="path">
+      <template v-else>
+        <template v-for="crumb in parentCrumbs" :key="crumb.path">
+          <button class="crumb" :title="crumb.path" @click="go(crumb)">{{ crumb.label }}</button>
+          <span class="sep">›</span>
+        </template>
+      </template>
+      <template v-for="(item, i) in chain" :key="item.name + i">
+        <button
+          v-if="i < chain.length - 1"
+          class="crumb archive"
+          :title="item.name"
+          @click="emit('navigate-archive', i)"
+        >
+          <span class="zip-badge" aria-hidden="true">ZIP</span>{{ item.name }}
+        </button>
+        <span v-if="i < chain.length - 1" class="sep">›</span>
+        <span v-else class="crumb current" :title="item.name">
+          <span class="zip-badge" aria-hidden="true">ZIP</span>{{ item.name }}
+        </span>
+      </template>
+      <span v-if="chain.length === 0 && currentCrumb" class="crumb current" :title="path">
         <span v-if="insideArchive" class="zip-badge" aria-hidden="true">ZIP</span>
         {{ currentCrumb.label }}
       </span>
@@ -185,6 +212,11 @@ function go(crumb: Crumb) {
   cursor: default;
   color: var(--fg);
   font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.crumb.archive {
   display: inline-flex;
   align-items: center;
   gap: 5px;

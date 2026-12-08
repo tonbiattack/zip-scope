@@ -50,10 +50,13 @@ interface Fake {
   api: Record<string, unknown>
 }
 
-function installFake(opts: { settings?: Settings; archives?: ArchiveSummary[] } = {}): Fake {
+function installFake(
+  opts: { settings?: Settings; archives?: ArchiveSummary[]; detailStatus?: ArchiveSummary['status'] } = {},
+): Fake {
   const calls: string[] = []
   const settings = opts.settings ?? makeSettings()
   const archives = opts.archives ?? [makeArchive()]
+  const detailStatus = opts.detailStatus ?? 'ok'
 
   const api = {
     GetSettings: vi.fn(async () => {
@@ -110,14 +113,34 @@ function installFake(opts: { settings?: Settings; archives?: ArchiveSummary[] } 
         id,
         path: archives[0].path,
         name: archives[0].name,
-        status: 'ok',
+        status: detailStatus,
+        entries: detailStatus === 'empty'
+          ? []
+          : [
+              { ordinal: 0, name: 'page1.jpg', kind: 'image', crc32: 1, size: 100, encrypted: false },
+              { ordinal: 1, name: 'page2.jpg', kind: 'image', crc32: 2, size: 100, encrypted: false },
+              { ordinal: 2, name: 'page3.jpg', kind: 'image', crc32: 3, size: 100, encrypted: false },
+              { ordinal: 3, name: 'chapter1.zip', kind: 'archive', crc32: 4, size: 900, encrypted: false },
+            ],
+      }
+    }),
+    GetArchiveListing: vi.fn(async (id: number) => {
+      calls.push(`GetArchiveListing:${id}`)
+      return {
+        id,
+        name: archives[0].name,
+        path: archives[0].path,
+        nested: false,
+        truncated: false,
+        images: 0,
         entries: [
-          { ordinal: 0, name: 'page1.jpg', kind: 'image', crc32: 1, size: 100, encrypted: false },
-          { ordinal: 1, name: 'page2.jpg', kind: 'image', crc32: 2, size: 100, encrypted: false },
-          { ordinal: 2, name: 'page3.jpg', kind: 'image', crc32: 3, size: 100, encrypted: false },
-          { ordinal: 3, name: 'chapter1.zip', kind: 'archive', crc32: 4, size: 900, encrypted: false },
+          { name: 'readme.txt', kind: 'other', size: 12, compressedSize: 12, modified: '2026-01-01T00:00:00Z' },
+          { name: 'docs', kind: 'dir', size: 0, compressedSize: 0, modified: '' },
         ],
       }
+    }),
+    OpenArchiveInExplorer: vi.fn(async (id: number) => {
+      calls.push(`OpenArchiveInExplorer:${id}`)
     }),
     EnterNested: vi.fn(async (id: number, ordinal: number) => {
       calls.push(`EnterNested:${id}:${ordinal}`)
@@ -202,7 +225,9 @@ beforeEach(() => {
 
 // mountApp installs the fakes, mounts the app and pushes archives into the list
 // through the same event the scanner uses.
-async function mountApp(opts: { settings?: Settings; archives?: ArchiveSummary[] } = {}) {
+async function mountApp(
+  opts: { settings?: Settings; archives?: ArchiveSummary[]; detailStatus?: ArchiveSummary['status'] } = {},
+) {
   const fake = installFake(opts)
   const rt = installRuntime()
   const w = mount(App, { attachTo: document.body })
@@ -293,6 +318,24 @@ describe('App', () => {
     // The address bar now shows the archive with a ZIP badge.
     expect(w.find('.zip-badge').exists()).toBe(true)
     expect(w.text()).toContain('page1.jpg')
+  })
+
+  it('opens the file list when an archive has no images', async () => {
+    const { w, fake } = await mountApp({
+      archives: [makeArchive({ status: 'empty', count: 0, coverOrdinal: -1 })],
+      detailStatus: 'empty',
+    })
+    await w.find('.item').trigger('dblclick')
+    await flushPromises()
+
+    expect(fake.calls).toContain('GetArchiveListing:1')
+    expect(w.find('.listing').exists()).toBe(true)
+    expect(w.text()).toContain('readme.txt')
+    expect(w.text()).toContain('エクスプローラーで開く')
+
+    await w.find('.actions button.primary').trigger('click')
+    await flushPromises()
+    expect(fake.calls).toContain('OpenArchiveInExplorer:1')
   })
 
   it('goes back to the folder after entering an archive', async () => {

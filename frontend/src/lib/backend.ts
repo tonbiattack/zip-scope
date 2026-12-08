@@ -5,6 +5,7 @@
 import type {
   PreviewSetting,
   ArchiveDetail,
+  ArchiveListing,
   ArchiveSummary,
   CacheStats,
   EntryStatus,
@@ -91,6 +92,14 @@ export const backend = {
 
   getArchiveEntries(id: number): Promise<ArchiveDetail> {
     return api().GetArchiveEntries(id)
+  },
+
+  getArchiveListing(id: number): Promise<ArchiveListing> {
+    return api().GetArchiveListing(id)
+  },
+
+  openArchiveInExplorer(id: number): Promise<void> {
+    return api().OpenArchiveInExplorer(id)
   },
 
   enterNested(id: number, ordinal: number): Promise<ArchiveSummary> {

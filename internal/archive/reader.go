@@ -164,6 +164,84 @@ func (a *Archive) Count() int { return len(a.entries) }
 // Skipped returns how many entries were dropped because of the entry limit.
 func (a *Archive) Skipped() int { return a.skipped }
 
+// Listing entry kinds. They describe what a central-directory entry is, not
+// whether the viewer can display it.
+const (
+	ListingImage   = "image"
+	ListingArchive = "archive"
+	ListingDir     = "dir"
+	ListingOther   = "other"
+)
+
+// ListingEntry is one central-directory entry, including entries the viewer
+// does not display as images. It backs the read-only file list shown for
+// archives that contain few or no images.
+type ListingEntry struct {
+	Name           string `json:"name"`
+	Kind           string `json:"kind"`
+	Size           uint64 `json:"size"`
+	CompressedSize uint64 `json:"compressedSize"`
+	// Modified is RFC 3339, or empty when the archive stores no timestamp.
+	Modified string `json:"modified"`
+}
+
+// Listing returns every central-directory entry in stored order, including
+// directories and non-image files. At most max entries are returned; truncated
+// reports whether more were present. It reads only the central directory, so
+// no payload is decompressed.
+func (a *Archive) Listing(max int) (entries []ListingEntry, truncated bool, err error) {
+	if max <= 0 {
+		max = 1
+	}
+	var zr *zip.Reader
+	if a.data != nil {
+		r, rerr := zip.NewReader(bytes.NewReader(a.data), int64(len(a.data)))
+		if rerr != nil {
+			return nil, false, classifyOpenError(a.displayPath, rerr)
+		}
+		zr = r
+	} else {
+		rc, rerr := zip.OpenReader(a.path)
+		if rerr != nil {
+			return nil, false, classifyOpenError(a.path, rerr)
+		}
+		defer rc.Close()
+		zr = &rc.Reader
+	}
+
+	out := make([]ListingEntry, 0, len(zr.File))
+	for _, f := range zr.File {
+		if len(out) >= max {
+			return out, true, nil
+		}
+		kind := ListingOther
+		switch {
+		case strings.HasSuffix(f.Name, "/") || f.FileInfo().IsDir():
+			kind = ListingDir
+		case IsImageName(f.Name):
+			kind = ListingImage
+		case IsArchiveName(f.Name):
+			kind = ListingArchive
+		}
+		modified := ""
+		if !f.Modified.IsZero() {
+			// ZIP stores wall-clock time without a zone, and Go reports it as
+			// UTC. Rebuild it in the local zone so the browser does not add the
+			// offset a second time when it parses the RFC 3339 string.
+			m := f.Modified
+			modified = time.Date(m.Year(), m.Month(), m.Day(), m.Hour(), m.Minute(), m.Second(), 0, time.Local).Format(time.RFC3339)
+		}
+		out = append(out, ListingEntry{
+			Name:           f.Name,
+			Kind:           kind,
+			Size:           f.UncompressedSize64,
+			CompressedSize: f.CompressedSize64,
+			Modified:       modified,
+		})
+	}
+	return out, false, nil
+}
+
 // Limits returns the limits this archive was opened with.
 func (a *Archive) Limits() Limits { return a.limits }
 

@@ -10,10 +10,12 @@ import CommandBar from './CommandBar.vue'
 import FileList, { type ViewMode } from './FileList.vue'
 import ImageViewer from './ImageViewer.vue'
 import ArchiveMenu from './ArchiveMenu.vue'
+import ArchiveListing from './ArchiveListing.vue'
 import PromptDialog from './PromptDialog.vue'
 import { backend, Priority } from '../lib/backend'
 import type {
   ArchiveDetail,
+  ArchiveListing as ArchiveListingData,
   ArchiveSummary,
   EntryInfo,
   OrganizeCapabilities,
@@ -48,6 +50,13 @@ const scanning = ref(false)
 const scanInfo = ref<ScanResult | null>(null)
 const skips = ref<string[]>([])
 const menu = ref<{ archive: ArchiveSummary; x: number; y: number } | null>(null)
+
+// Read-only file list for archives that contain few or no images. It is opened
+// automatically when an archive has no images so ZipScope remains usable as a
+// ZIP viewer even when it is the default handler for .zip.
+const listing = shallowRef<ArchiveListingData | null>(null)
+const listingOpen = ref(false)
+const listingDismissed = ref(false)
 
 // Navigation: the current folder, and the chain of archives we are inside.
 // chain[0] is the archive on disk; later entries are archives nested in it.
@@ -138,6 +147,50 @@ watch(
       title: title.value,
     }),
   { immediate: true },
+)
+
+// --- file list (read-only listing of every entry) -------------------------
+
+async function showListing() {
+  const arc = openArchive.value
+  if (!arc) return
+  try {
+    listing.value = await backend.getArchiveListing(arc.id)
+    listingOpen.value = true
+  } catch (e) {
+    notify(`一覧を読み込めませんでした: ${String(e)}`)
+  }
+}
+
+function closeListing() {
+  listingOpen.value = false
+  listingDismissed.value = true
+}
+
+function openArchiveInExplorer() {
+  const arc = openArchive.value
+  if (!arc) return
+  void backend.openArchiveInExplorer(arc.id).catch((e) => notify(String(e)))
+}
+
+// Follow the archive: a new location starts with the list closed and the
+// automatic "no images" behaviour enabled again.
+watch(currentPath, () => {
+  listingOpen.value = false
+  listing.value = null
+  listingDismissed.value = false
+})
+
+// An archive with no images opens the file list instead of a dead end. This is
+// what keeps non-image ZIPs usable when ZipScope is the default handler.
+watch(
+  () => [insideArchive.value, detailLoading.value, detail.value?.status] as const,
+  () => {
+    if (!insideArchive.value || detailLoading.value) return
+    if (detail.value?.status !== 'empty') return
+    if (listingDismissed.value || listingOpen.value) return
+    void showListing()
+  },
 )
 
 // --- path helpers ---------------------------------------------------------
@@ -849,7 +902,17 @@ const viewerEntry = computed(() =>
       @settings="emit('open-settings')"
     />
 
+    <ArchiveListing
+      v-if="listingOpen && listing"
+      :listing="listing"
+      :can-open-explorer="!listing.nested"
+      @close="closeListing"
+      @open-explorer="openArchiveInExplorer"
+      @reveal="selectedArchive && backend.reveal(selectedArchive.path)"
+    />
+
     <FileList
+      v-else
       ref="listRef"
       :archives="sortedArchives"
       :entries="entries"

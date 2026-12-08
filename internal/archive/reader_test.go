@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // makeJPEG encodes a solid-colour JPEG of the given size.
@@ -335,9 +336,9 @@ var (
 
 // Field offsets inside the two header layouts.
 const (
-	localFlagsOffset   = 6
-	localMethodOffset  = 8
-	centralFlagsOffset = 8
+	localFlagsOffset    = 6
+	localMethodOffset   = 8
+	centralFlagsOffset  = 8
 	centralMethodOffset = 10
 )
 
@@ -475,4 +476,84 @@ func isErr(err, target error) bool {
 		err = u.Unwrap()
 	}
 	return false
+}
+
+func TestListingIncludesDirectoriesAndTruncates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "docs.zip")
+	writeZip(t, path, []zipEntry{
+		{"docs/", nil},
+		{"docs/a.txt", []byte("a")},
+		{"b.txt", []byte("b")},
+	})
+	a, err := Open(path, DefaultLimits)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	entries, truncated, err := a.Listing(10)
+	if err != nil {
+		t.Fatalf("listing: %v", err)
+	}
+	if truncated {
+		t.Error("truncated = true, want false")
+	}
+	kinds := map[string]string{}
+	for _, e := range entries {
+		kinds[e.Name] = e.Kind
+	}
+	if kinds["docs/"] != "dir" {
+		t.Errorf("docs/ kind = %q, want dir", kinds["docs/"])
+	}
+	if kinds["docs/a.txt"] != "other" || kinds["b.txt"] != "other" {
+		t.Errorf("file kinds = %v, want other", kinds)
+	}
+
+	entries, truncated, err = a.Listing(2)
+	if err != nil {
+		t.Fatalf("listing truncated: %v", err)
+	}
+	if len(entries) != 2 || !truncated {
+		t.Errorf("len=%d truncated=%v, want 2 and true", len(entries), truncated)
+	}
+}
+
+func TestListingInterpretsModifiedAsLocalWallClock(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "time.zip")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	zw := zip.NewWriter(f)
+	mod := time.Date(2026, 1, 2, 3, 4, 6, 0, time.Local)
+	w, err := zw.CreateHeader(&zip.FileHeader{Name: "a.txt", Method: zip.Store, Modified: mod})
+	if err != nil {
+		t.Fatalf("header: %v", err)
+	}
+	if _, err := w.Write([]byte("x")); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("close zip: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("close file: %v", err)
+	}
+
+	a, err := Open(path, DefaultLimits)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	entries, _, err := a.Listing(10)
+	if err != nil {
+		t.Fatalf("listing: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("entries = %d, want 1", len(entries))
+	}
+	got, err := time.Parse(time.RFC3339, entries[0].Modified)
+	if err != nil {
+		t.Fatalf("parse %q: %v", entries[0].Modified, err)
+	}
+	if !got.Equal(mod) {
+		t.Errorf("modified = %v, want %v", got, mod)
+	}
 }

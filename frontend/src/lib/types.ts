@@ -89,6 +89,26 @@ export interface ArchiveDetail {
   entries: EntryInfo[]
 }
 
+// ListingEntry is one central-directory entry, including files the grid does
+// not show (documents, folders). It backs the read-only file list.
+export interface ListingEntry {
+  name: string
+  kind: 'image' | 'archive' | 'dir' | 'other'
+  size: number
+  compressedSize: number
+  modified: string
+}
+
+export interface ArchiveListing {
+  id: number
+  name: string
+  path: string
+  nested: boolean
+  entries: ListingEntry[]
+  truncated: boolean
+  images: number
+}
+
 export interface ScanResult {
   root: string
   files: number
@@ -156,6 +176,8 @@ export interface ZipScopeAPI {
   CancelScan(): Promise<void>
   IndexArchive(path: string): Promise<ArchiveSummary>
   GetArchiveEntries(id: number): Promise<ArchiveDetail>
+  GetArchiveListing(id: number): Promise<ArchiveListing>
+  OpenArchiveInExplorer(id: number): Promise<void>
   EnterNested(id: number, ordinal: number): Promise<ArchiveSummary>
   Thumbnail(id: number, ordinal: number, width: number): Promise<unknown>
   FullImage(id: number, ordinal: number): Promise<unknown>

@@ -190,7 +190,32 @@ MIT License / Copyright (c) 2026 tonbiattack
 ZIP, CBZ, 画像, ビューア, アーカイブ, 漫画, コミック, サムネイル, 解凍不要
 ```
 
-## この更新の内容（0.3.1 / What's new）
+## この更新の内容（0.3.3 / What's new）
+
+Partner Center の「このバージョンの新機能」欄に入力します（各 500 文字以内）。
+
+日本語:
+
+```
+・画像が入っていない ZIP を開いたときに、中身のファイル一覧を表示する
+  ようにしました。
+・一覧の「エクスプローラーで開く」から、その ZIP の場所を開けます。
+・大きな画像のサムネイル生成を高速化しました（縮小処理で約 2 倍）。
+・入れ子 ZIP（2 階層）の表示、タブ、右クリック「ZipScopeで開く」は
+  引き続き利用できます。
+```
+
+English:
+
+```
+- Archives without images now show a read-only list of their contents.
+- "Open in Explorer" from that list reveals the archive in File Explorer.
+- Faster thumbnail generation for large images (about 2x on downscaling).
+- Nested archives (two levels), tabs, and the folder "ZipScopeで開く"
+  command remain available.
+```
+
+## 前回の更新（0.3.1 / What's new）
 
 Partner Center の「このバージョンの新機能」欄に入力します（各 500 文字以内）。
 
@@ -226,17 +251,17 @@ English:
   （既定の関連付けは変更しません）。
 ```
 
-## 更新版の提出手順（0.3.1）
+## 更新版の提出手順（0.3.3）
 
-1. `pwsh scripts/make-msix.ps1 -Version 0.3.1.0` で
-   `build/msix/ZipScope_0.3.1.0_x64.msix` を生成する（署名は不要）。
-2. `pwsh scripts/verify-pfn.ps1 -MsixPath build/msix/ZipScope_0.3.1.0_x64.msix` で
+1. `pwsh scripts/make-msix.ps1 -Version 0.3.3.0` で
+   `build/msix/ZipScope_0.3.3.0_x64.msix` を生成する（署名は不要）。
+2. `pwsh scripts/verify-pfn.ps1 -MsixPath build/msix/ZipScope_0.3.3.0_x64.msix` で
    Identity / PFN が Partner Center の値と一致することを確認する。
 3. Partner Center → ZipScope → 「新しい提出」→「パッケージ」で
-   `ZipScope_0.3.1.0_x64.msix` をアップロードする。
+   `ZipScope_0.3.3.0_x64.msix` をアップロードする。
    既に提出済みの `0.3.0.0` より大きいバージョンであることを確認する。
-4. 「このバージョンの新機能」に上の 0.3.1 の文章（日英）を貼り付ける。
-5. ストアの説明文が下記の 0.3.1 版になっていることを確認する。
+4. 「このバージョンの新機能」に上の 0.3.3 の文章（日英）を貼り付ける。
+5. ストアの説明文が下記の 0.3.3 版になっていることを確認する。
 6. 「提出」→ 認定待ち。公開は審査完了後。
 
 ## 提出前チェックリスト
@@ -247,5 +272,5 @@ English:
 - [x] サポート URL
 - [x] アイコン一式（`msix/Assets/`）
 - [x] パッケージ（`scripts/make-msix.ps1`）
-- [ ] 実機でのサイドロード検証（#17）
+- [x] 実機でのサイドロード検証（#17）
 - [ ] Partner Center への入力（本人の操作）

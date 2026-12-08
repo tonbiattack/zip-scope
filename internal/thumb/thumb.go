@@ -19,7 +19,7 @@ import (
 
 // Version is bumped whenever the resize or encode pipeline changes, which
 // invalidates every previously generated thumbnail.
-const Version = 1
+const Version = 2
 
 // sizeLadder is the set of thumbnail widths the UI can ask for. Requests are
 // snapped to the nearest rung so that dragging the grid-size slider reuses
@@ -103,9 +103,13 @@ func Generate(img image.Image, maxSide int) (*Result, error) {
 	var scaled image.Image
 	if w == b.Dx() && h == b.Dy() {
 		scaled = img
+	} else if b.Dx() >= w*2 && b.Dy() >= h*2 {
+		// Big downscales go through the area-average filter: it is several
+		// times faster than CatmullRom on multi-megapixel photos.
+		scaled = scaleDown(img, w, h)
 	} else {
 		dst := image.NewNRGBA(image.Rect(0, 0, w, h))
-		// CatmullRom is a good quality/speed trade-off for downscaling photos.
+		// For small reductions the template kernel stays cheap and crisp.
 		xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, b, xdraw.Over, nil)
 		scaled = dst
 	}

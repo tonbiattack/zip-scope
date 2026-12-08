@@ -30,6 +30,8 @@ export function FullImage(arg1:number,arg2:number):Promise<app.ImageResponse>;
 
 export function GetArchiveEntries(arg1:number):Promise<app.ArchiveDetail>;
 
+export function GetArchiveListing(arg1:number):Promise<app.ArchiveListing>;
+
 export function GetCacheStats():Promise<app.CacheStats>;
 
 export function GetOrganizeCapabilities():Promise<app.OrganizeCapabilities>;
@@ -45,6 +47,8 @@ export function ImageHandler():Promise<http.Handler>;
 export function IndexArchive(arg1:string):Promise<app.ArchiveSummary>;
 
 export function MoveArchive(arg1:number,arg2:string):Promise<app.OrganizeResult>;
+
+export function OpenArchiveInExplorer(arg1:number):Promise<void>;
 
 export function PickArchive():Promise<string>;
 

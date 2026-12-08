@@ -202,3 +202,37 @@ func TestGeneratePNGInput(t *testing.T) {
 		t.Errorf("size = %dx%d, want 96x96", res.Width, res.Height)
 	}
 }
+
+func TestScaleDownPreservesColor(t *testing.T) {
+	src := image.NewYCbCr(image.Rect(0, 0, 128, 96), image.YCbCrSubsampleRatio420)
+	for i := range src.Y {
+		src.Y[i] = 200
+	}
+	for i := range src.Cb {
+		src.Cb[i] = 100
+		src.Cr[i] = 150
+	}
+	out := scaleDown(src, 16, 12).(*image.NRGBA)
+	got := out.At(5, 5)
+	want := color.YCbCr{Y: 200, Cb: 100, Cr: 150}
+	gr, gg, gb, _ := got.RGBA()
+	wr, wg, wb, _ := want.RGBA()
+	for _, c := range []struct {
+		name   string
+		got    uint32
+		wanted uint32
+	}{
+		{"R", gr, wr}, {"G", gg, wg}, {"B", gb, wb},
+	} {
+		d := int(c.got) - int(c.wanted)
+		if d < -257 || d > 257 {
+			t.Errorf("%s = %d, want %d (±1 byte)", c.name, c.got>>8, c.wanted>>8)
+		}
+	}
+
+	alpha := solid(64, 64, color.NRGBA{R: 255, G: 0, B: 0, A: 128})
+	aout := scaleDown(alpha, 8, 8).(*image.NRGBA)
+	if _, _, _, a := aout.At(3, 3).RGBA(); a>>8 < 126 || a>>8 > 130 {
+		t.Errorf("alpha = %d, want ~128", a>>8)
+	}
+}

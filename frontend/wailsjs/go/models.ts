@@ -64,6 +64,48 @@ export namespace app {
 		    return a;
 		}
 	}
+	export class ArchiveListing {
+	    id: number;
+	    name: string;
+	    path: string;
+	    nested: boolean;
+	    entries: archive.ListingEntry[];
+	    truncated: boolean;
+	    images: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ArchiveListing(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.nested = source["nested"];
+	        this.entries = this.convertValues(source["entries"], archive.ListingEntry);
+	        this.truncated = source["truncated"];
+	        this.images = source["images"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ArchiveSummary {
 	    id: number;
 	    path: string;
@@ -291,6 +333,31 @@ export namespace app {
 	        this.prefetchAhead = source["prefetchAhead"];
 	        this.windowWidth = source["windowWidth"];
 	        this.windowHeight = source["windowHeight"];
+	    }
+	}
+
+}
+
+export namespace archive {
+	
+	export class ListingEntry {
+	    name: string;
+	    kind: string;
+	    size: number;
+	    compressedSize: number;
+	    modified: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ListingEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.size = source["size"];
+	        this.compressedSize = source["compressedSize"];
+	        this.modified = source["modified"];
 	    }
 	}
 

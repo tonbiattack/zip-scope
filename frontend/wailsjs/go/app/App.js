@@ -54,6 +54,10 @@ export function GetArchiveEntries(arg1) {
   return window['go']['app']['App']['GetArchiveEntries'](arg1);
 }
 
+export function GetArchiveListing(arg1) {
+  return window['go']['app']['App']['GetArchiveListing'](arg1);
+}
+
 export function GetCacheStats() {
   return window['go']['app']['App']['GetCacheStats']();
 }
@@ -84,6 +88,10 @@ export function IndexArchive(arg1) {
 
 export function MoveArchive(arg1, arg2) {
   return window['go']['app']['App']['MoveArchive'](arg1, arg2);
+}
+
+export function OpenArchiveInExplorer(arg1) {
+  return window['go']['app']['App']['OpenArchiveInExplorer'](arg1);
 }
 
 export function PickArchive() {
